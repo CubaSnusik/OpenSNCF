@@ -3,6 +3,7 @@ package com.opensncf.app.data
 import android.content.Context
 import android.net.ConnectivityManager
 import com.opensncf.app.R
+import com.opensncf.app.widget.GeoScheduler
 import com.opensncf.app.widget.WidgetUpdater
 import java.time.LocalDateTime
 
@@ -51,6 +52,25 @@ object TrainRepository {
         cached(context)?.journeys?.any { !it.cancelled && now >= it.departure - 60_000L && now < it.arrival + 60_000L } == true
 
     /**
+     * Идёт ли сейчас поездка в любую сторону маршрута. Текущее направление — по кэшу
+     * (с задержками), обратное — по локальному расписанию (без сети) с запасом 5 минут
+     * на возможную задержку. Нужно, чтобы запасная GPS-проверка не развернула маршрут
+     * посреди поездки, когда человек едет «против» текущего направления.
+     */
+    suspend fun inTripEitherWay(context: Context): Boolean {
+        val now = System.currentTimeMillis()
+        if (inTrip(context, now)) return true
+        val route = homeRoute(Prefs(context)) ?: return false
+        val idx = Timetable.index(context)
+        val back = idx.stationOf(route.second.id) ?: return false
+        val forth = idx.stationOf(route.first.id) ?: return false
+        return idx.direct(back, forth, now - 3 * 3_600_000L, now + 60_000L).any { h ->
+            val arr = idx.dayBase(h.day) + idx.evArr[h.evB] * 1000L
+            now < arr + 5 * 60_000L
+        }
+    }
+
+    /**
      * Загрузить свежее расписание, сохранить в кэш и перерисовать виджеты.
      *
      * Сначала отдаём список без ожидания платформ ([onFirst]), потом, если нужно и можно,
@@ -79,6 +99,8 @@ object TrainRepository {
                 prefs.saveCache(routeKey(route), System.currentTimeMillis(), list)
                 prefs.lastError = null
                 WidgetUpdater.renderAll(context)
+                // Авто-режим: проверить место после прибытия каждого ближайшего поезда
+                GeoScheduler.scheduleArrivals(context, list)
             }
         }
 

@@ -3,8 +3,11 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- Чтобы виджет переключался ровно в момент отправления поезда -->
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!-- Чтобы виджет переключался ровно в момент отправления поезда.
+         Android 13+: USE_EXACT_ALARM выдаётся при установке без запроса (расписание транспорта);
+         до Android 13 нужен SCHEDULE_EXACT_ALARM (до Android 12 точные будильники разрешены всем). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- Кнопка 📍 и авто-режим: определить ближайший вокзал -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />

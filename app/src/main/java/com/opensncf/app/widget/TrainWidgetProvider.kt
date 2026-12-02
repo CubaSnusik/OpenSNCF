@@ -41,13 +41,8 @@ class TrainWidgetProvider : AppWidgetProvider() {
         super.onReceive(context, intent)
         when (intent.action) {
             ACTION_TICK -> {
-                // Предыдущий поезд уехал — после его прибытия проверим, где ты (авто-режим).
-                val now = System.currentTimeMillis()
-                TrainRepository.cached(context)?.journeys
-                    ?.filter { !it.cancelled && it.departure <= now && it.arrival > now }
-                    ?.maxByOrNull { it.departure }
-                    ?.let { GeoScheduler.afterTrip(context, it.arrival) }
-                // Показываем следующий поезд из кэша.
+                // Поезд уехал: показываем следующий из кэша
+                // (проверки места после прибытия ставит GeoScheduler при каждом обновлении расписания)
                 if (WidgetUpdater.renderAll(context)) WidgetScheduler.refreshNow(context, force = false)
             }
             ACTION_PRE -> WidgetScheduler.refreshNow(context, force = false)

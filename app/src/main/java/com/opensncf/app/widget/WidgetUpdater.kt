@@ -27,7 +27,8 @@ import com.opensncf.app.ui.MainActivity
 object WidgetUpdater {
 
     private const val STALE_AFTER_MS = 20 * 60_000L
-    private const val LIVE_FRESH_MS = 30 * 60_000L
+    // Виджет сам обновляется раз в 30 минут: порог должен быть заметно больше, иначе статус мигает
+    private const val LIVE_FRESH_MS = 60 * 60_000L
     private const val TRAIN_PX = 480
 
     private const val GREEN = 0xFF2E9E5B.toInt()
@@ -247,7 +248,8 @@ object WidgetUpdater {
         val am = context.getSystemService(AlarmManager::class.java)
         val pi = tickIntent(context)
         if (tickAt == null) am.cancel(pi) else {
-            val at = tickAt + 15_000
+            // Через 3 секунды после отправления: отсчёт на виджете почти не успевает уйти в минус
+            val at = tickAt + 3_000
             // RTC (не WAKEUP): если экран выключен, сработает при включении, батарею не тратим
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) {
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC, at, pi)

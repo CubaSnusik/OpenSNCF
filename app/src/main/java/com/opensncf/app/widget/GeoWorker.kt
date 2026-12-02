@@ -9,6 +9,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import com.opensncf.app.data.Journey
 import com.opensncf.app.data.Locator
 import com.opensncf.app.data.Prefs
 import com.opensncf.app.data.TrainRepository
@@ -17,13 +18,19 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Авто-режим:
- *  - после ПРИБЫТИЯ поезда (+2 мин) смотрим, где ты, и разворачиваем маршрут;
- *  - раз в 20 минут — то же самое, но только если ты сейчас не в пути.
+ *  - у каждого ближайшего поезда своя проверка «прибытие + 2 мин»: где ты, и если у другого
+ *    вокзала маршрута, маршрут разворачивается. Не зависит от виджета и будильников;
+ *  - раз в 20 минут запасная проверка, но только когда ни в одну сторону не идёт поездка.
  */
 object GeoScheduler {
     private const val PERIODIC = "geo_periodic"
-    private const val AFTER_TRIP = "geo_after_trip"
+    private const val ARRIVAL_PREFIX = "geo_after_"
+    private const val ARRIVAL_TAG = "geo_after"
     const val KEY_NOT_BEFORE = "not_before"
+
+    /** Проверки ставим для поездов, отправляющихся в ближайшие полтора часа. */
+    private const val PLAN_AHEAD_MS = 90 * 60_000L
+    private const val AFTER_ARRIVAL_MS = 2 * 60_000L
 
     fun apply(context: Context) {
         val wm = WorkManager.getInstance(context)
@@ -32,26 +39,36 @@ object GeoScheduler {
                 PERIODIC, ExistingPeriodicWorkPolicy.KEEP,
                 PeriodicWorkRequestBuilder<GeoWorker>(20, TimeUnit.MINUTES).build(),
             )
+            TrainRepository.cached(context)?.let { scheduleArrivals(context, it.journeys) }
         } else {
             wm.cancelUniqueWork(PERIODIC)
-            wm.cancelUniqueWork(AFTER_TRIP)
+            wm.cancelAllWorkByTag(ARRIVAL_TAG)
         }
     }
 
-    /** Проверить место через 2 минуты после прибытия поезда (не раньше!). */
-    fun afterTrip(context: Context, arrivalMs: Long) {
+    /**
+     * Поставить проверку на прибытие каждого ближайшего поезда.
+     * Имя работы по плановому отправлению: при задержке время проверки просто сдвигается (REPLACE),
+     * а проверки разных поездов друг друга не отменяют.
+     */
+    fun scheduleArrivals(context: Context, journeys: List<Journey>) {
         if (!Prefs(context).autoGeo) return
-        val at = arrivalMs + 2 * 60_000L
-        val delay = (at - System.currentTimeMillis()).coerceAtLeast(0)
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            AFTER_TRIP,
-            // APPEND_OR_REPLACE: проверка для предыдущего поезда не отменяется проверкой для следующего
-            ExistingWorkPolicy.APPEND_OR_REPLACE,
-            OneTimeWorkRequestBuilder<GeoWorker>()
-                .setInitialDelay(delay, TimeUnit.MILLISECONDS)
-                .setInputData(workDataOf(KEY_NOT_BEFORE to at))
-                .build(),
-        )
+        val wm = WorkManager.getInstance(context)
+        val now = System.currentTimeMillis()
+        journeys
+            .filter { !it.cancelled && it.arrival + AFTER_ARRIVAL_MS > now && it.departure < now + PLAN_AHEAD_MS }
+            .forEach { j ->
+                val at = j.arrival + AFTER_ARRIVAL_MS
+                wm.enqueueUniqueWork(
+                    ARRIVAL_PREFIX + j.baseDeparture,
+                    ExistingWorkPolicy.REPLACE,
+                    OneTimeWorkRequestBuilder<GeoWorker>()
+                        .setInitialDelay((at - now).coerceAtLeast(0), TimeUnit.MILLISECONDS)
+                        .setInputData(workDataOf(KEY_NOT_BEFORE to at))
+                        .addTag(ARRIVAL_TAG)
+                        .build(),
+                )
+            }
     }
 }
 
@@ -63,12 +80,14 @@ class GeoWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
             return Result.success()
         }
         val notBefore = inputData.getLong(GeoScheduler.KEY_NOT_BEFORE, 0L)
-        val afterTrip = notBefore > 0
-        if (afterTrip && System.currentTimeMillis() < notBefore) {
+        val afterArrival = notBefore > 0
+        if (afterArrival && System.currentTimeMillis() < notBefore) {
             return Result.retry() // поезд ещё не прибыл — рано
         }
-        // Плановая проверка не трогает маршрут, пока идёт поездка.
-        if (!afterTrip && TrainRepository.inTrip(ctx)) return Result.success()
+        // Запасная проверка не трогает маршрут, пока идёт поездка в любую сторону
+        if (!afterArrival && catching { TrainRepository.inTripEitherWay(ctx) }.getOrDefault(true)) {
+            return Result.success()
+        }
 
         val res = catching { TrainRepository.locateAndApply(ctx, explicit = false) }.getOrNull()
         if (res is TrainRepository.LocateResult.Changed) {
