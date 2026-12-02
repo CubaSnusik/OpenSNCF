@@ -51,28 +51,52 @@ object TrainRepository {
 
     /**
      * Загрузить свежее расписание, сохранить в кэш и перерисовать виджеты.
-     * @param foreground true — приложение открыто: платформы грузим всегда;
-     * в фоне — только по Wi-Fi или если разрешено в настройках (лента ~14 МБ).
+     *
+     * Сначала отдаём список без ожидания платформ ([onFirst]), потом, если нужно и можно,
+     * качаем ленту платформ (~14 МБ) и пересобираем список уже с ними.
+     * @param forcePlatforms пользователь сам попросил платформу (кнопка), качаем даже по мобильной сети
      */
-    suspend fun refreshHome(context: Context, foreground: Boolean = true): List<Journey> {
+    suspend fun refreshHome(
+        context: Context,
+        forcePlatforms: Boolean = false,
+        onFirst: ((List<Journey>) -> Unit)? = null,
+    ): List<Journey> {
         val prefs = Prefs(context)
         val route = homeRoute(prefs) ?: throw ApiException("Маршрут не настроен")
-        val list = Timetable.journeys(
+
+        suspend fun query() = Timetable.journeys(
             context = context,
             fromId = route.first.id,
             toId = route.second.id,
             at = LocalDateTime.now(Fmt.PARIS),
             count = 8,
-            withPlatforms = foreground || prefs.platformsOnMobile || isUnmetered(context),
         )
-        // Пока грузили, маршрут могли поменять — тогда результат не сохраняем.
-        if (homeRoute(prefs) == route) {
-            prefs.saveCache(routeKey(route), System.currentTimeMillis(), list)
-            prefs.lastError = null
-            WidgetUpdater.renderAll(context)
+
+        fun save(list: List<Journey>) {
+            // Пока грузили, маршрут могли поменять: тогда результат не сохраняем
+            if (homeRoute(prefs) == route) {
+                prefs.saveCache(routeKey(route), System.currentTimeMillis(), list)
+                prefs.lastError = null
+                WidgetUpdater.renderAll(context)
+            }
+        }
+
+        var list = query()
+        save(list)
+        onFirst?.invoke(list)
+
+        if (Timetable.platformsWanted(list) && (forcePlatforms || platformsAutoAllowed(context))) {
+            if (Timetable.fetchPlatforms()) {
+                list = query()
+                save(list)
+            }
         }
         return list
     }
+
+    /** Ленту платформ (~14 МБ) можно качать без спроса: Wi-Fi или включено в настройках. */
+    fun platformsAutoAllowed(context: Context): Boolean =
+        Prefs(context).platformsOnMobile || isUnmetered(context)
 
     private fun isUnmetered(context: Context): Boolean {
         val cm = context.getSystemService(ConnectivityManager::class.java) ?: return false
@@ -97,9 +121,12 @@ object TrainRepository {
 
     /**
      * Определить, где ты, и поставить этот вокзал в «Откуда».
-     * Сначала ищем среди своих вокзалов (маршрут + недавние) в радиусе 3 км:
-     * в городе рядом может быть несколько станций, а ездишь ты со «своей».
-     * @param explicit true — пользователь сам нажал 📍: если своих рядом нет, берём ближайший любой.
+     *
+     * Авто-режим (explicit = false) только разворачивает текущий маршрут: выбирает между его
+     * двумя вокзалами и никогда не подставляет третий (иначе старый «недавний» вокзал мог
+     * испортить маршрут).
+     * Кнопка «Я здесь» (explicit = true) смотрит ещё и недавние вокзалы, а если своих рядом
+     * нет, берёт ближайший любой.
      */
     suspend fun locateAndApply(context: Context, explicit: Boolean): LocateResult {
         if (!Locator.hasPermission(context)) return LocateResult.NoPermission
@@ -107,7 +134,8 @@ object TrainRepository {
         val idx = Timetable.index(context)
         val prefs = Prefs(context)
 
-        val mine = (listOfNotNull(prefs.from, prefs.to) + prefs.recents).distinctBy { it.id }
+        val routeStations = listOfNotNull(prefs.from, prefs.to)
+        val mine = (if (explicit) routeStations + prefs.recents else routeStations).distinctBy { it.id }
         val nearMine = mine.mapNotNull { s ->
             idx.stationOf(s.id)?.takeIf { idx.hasCoords(it) }?.let { i -> s to idx.distanceTo(i, loc.latitude, loc.longitude) }
         }.minByOrNull { it.second }

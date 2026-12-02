@@ -152,13 +152,13 @@ fun SettingsScreen(prefs: Prefs) {
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Платформы на виджете через моб. интернет", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text("Платформы через мобильный интернет", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     Switch(checked = platformsMobile, onCheckedChange = { platformsMobile = it; prefs.platformsOnMobile = it })
                 }
                 Text(
-                    "SNCF объявляет платформу примерно за 20 минут до отправления. В приложении она загружается всегда, " +
-                        "виджет в фоне загружает её по Wi-Fi. Данные о платформах весят около 14 МБ, поэтому через " +
-                        "мобильный интернет виджет их загружает, только если включить эту настройку.",
+                    "SNCF объявляет платформу примерно за 20 минут до отправления. Данные о платформах весят около 14 МБ, " +
+                        "поэтому по Wi-Fi они загружаются сами, а через мобильный интернет только если включить эту " +
+                        "настройку. Без неё в приложении у ближайшего поезда будет кнопка «Загрузить платформу».",
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

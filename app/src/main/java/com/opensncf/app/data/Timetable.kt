@@ -26,7 +26,9 @@ object Timetable {
     private const val RT_URL = "https://proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-trip-updates"
     private const val SIRI_URL = "https://proxy.transport.data.gouv.fr/resource/sncf-siri-lite-estimated-timetable"
     private const val SIRI_MAX_AGE = 5 * 60_000L
+    private const val SIRI_USABLE_AGE = 30 * 60_000L // старше — платформы могли смениться, не показываем
     private const val SIRI_WINDOW = 60 * 60_000L // платформы нужны для поездов в ближайший час
+    private const val RT_USABLE_AGE = 10 * 60_000L // старая лента задержек при ошибке сети не годится
 
     private const val INDEX_MAX_AGE = 3 * 24 * 3_600_000L
     private const val RETRY_DOWNLOAD_AFTER = 30 * 60_000L
@@ -40,6 +42,22 @@ object Timetable {
     @Volatile private var rt: RtFeed? = null
     private val siriMutex = Mutex()
     @Volatile private var siri: SiriPlatforms? = null
+
+    /** Есть поезд в ближайший час, у которого ещё нет платформы? */
+    fun platformsWanted(list: List<Journey>): Boolean {
+        val now = System.currentTimeMillis()
+        return list.any { !it.cancelled && it.mainLeg.depPlatform.isEmpty() && it.departure in (now - 10 * 60_000L)..(now + SIRI_WINDOW) }
+    }
+
+    /**
+     * Скачать ленту платформ (~14 МБ), если кэш старше 5 минут.
+     * @return true, если получены новые данные (тогда стоит пересобрать список поездов).
+     */
+    suspend fun fetchPlatforms(): Boolean {
+        val before = siri
+        val after = platforms()
+        return after != null && after !== before
+    }
 
     /** Платформы (тяжёлая лента ~14 МБ). При ошибке — null. */
     private suspend fun platforms(): SiriPlatforms? = siriMutex.withLock {
@@ -119,7 +137,8 @@ object Timetable {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                cached
+                // Сети нет: старая лента годится, только если она свежая, иначе «задержек нет» было бы враньём
+                cached?.takeIf { System.currentTimeMillis() - it.fetchedAt < RT_USABLE_AGE }
             }
         }
     }
@@ -148,14 +167,16 @@ object Timetable {
         }
     }
 
-    /** Прямые поезда from → to начиная с момента [at] (парижское время). */
+    /**
+     * Прямые поезда from → to начиная с момента [at] (парижское время).
+     * Платформы берутся только из уже скачанной ленты (см. [fetchPlatforms]) — поиск их не ждёт.
+     */
     suspend fun journeys(
         context: Context,
         fromId: String,
         toId: String,
         at: LocalDateTime,
         count: Int,
-        withPlatforms: Boolean = true,
     ): List<Journey> {
         val idx = index(context)
         val a = idx.stationOf(fromId) ?: throw ApiException("Вокзал отправления не найден в расписании. Выберите его заново.")
@@ -169,11 +190,10 @@ object Timetable {
         val now = System.currentTimeMillis()
         val needRt = hits.any { it.dep in (now - 3_600_000L)..(now + RT_WINDOW) }
         val feed = if (needRt) realtime() else null
-        val needPlatforms = withPlatforms && hits.any { it.dep in (now - 10 * 60_000L)..(now + SIRI_WINDOW) }
-        val plat = if (needPlatforms) platforms() else siri
+        val plat = siri?.takeIf { now - it.fetchedAt < SIRI_USABLE_AGE }
 
         val built = hits.asSequence()
-            .map { build(idx, it, feed, plat) }
+            .map { build(idx, it, feed, plat, now) }
             .filter { it.departure >= fromMs }
             .sortedBy { it.departure }
             .toList()
@@ -203,7 +223,7 @@ object Timetable {
 
     private val YMD: DateTimeFormatter = DateTimeFormatter.BASIC_ISO_DATE
 
-    private fun build(idx: GtfsIndex, h: GtfsIndex.Hit, feed: RtFeed?, plat: SiriPlatforms?): Journey {
+    private fun build(idx: GtfsIndex, h: GtfsIndex.Hit, feed: RtFeed?, plat: SiriPlatforms?, now: Long): Journey {
         val t = h.trip
         val base = idx.dayBase(h.day)
         val schedDep = base + idx.evDep[h.evA] * 1000L
@@ -256,7 +276,9 @@ object Timetable {
             depPlatform = depPlatform,
             arrPlatform = arrPlatform,
         )
-        return Journey(listOf(leg), transfers = 0, status = if (cancelled) "NO_SERVICE" else "")
+        // «Проверено вживую»: лента задержек есть и поезд попадает в окно, для которого она загружается
+        val live = feed != null && schedDep in (now - 3_600_000L)..(now + RT_WINDOW)
+        return Journey(listOf(leg), transfers = 0, status = if (cancelled) "NO_SERVICE" else "", live = live)
     }
 
     private fun displayMode(m: String): String = when (m) {

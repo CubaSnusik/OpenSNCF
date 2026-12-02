@@ -39,4 +39,5 @@ fun StatusKind.color(): Color = when (this) {
     StatusKind.OK -> Color(0xFF2E9E5B)
     StatusKind.WARN -> Color(0xFFE08A00)
     StatusKind.BAD -> Color(0xFFD93025)
+    StatusKind.NEUTRAL -> Color(0xFF7A8591)
 }

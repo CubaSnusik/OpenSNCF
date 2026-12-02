@@ -60,7 +60,9 @@ data class Leg(
 data class Journey(
     val legs: List<Leg>,
     val transfers: Int,
-    val status: String,        // статус Navitia: "", "SIGNIFICANT_DELAYS", "NO_SERVICE"...
+    val status: String,        // "", "NO_SERVICE" (отменён)...
+    /** Задержки по этому поезду действительно проверены по данным реального времени. */
+    val live: Boolean = false,
 ) {
     val mainLeg: Leg get() = legs.first()
     val departure: Long get() = legs.first().departure
@@ -90,6 +92,7 @@ data class Journey(
         .put("legs", JSONArray(legs.map { it.toJson() }))
         .put("transfers", transfers)
         .put("status", status)
+        .put("live", live)
 
     companion object {
         fun fromJson(o: JSONObject): Journey {
@@ -98,24 +101,27 @@ data class Journey(
                 legs = (0 until arr.length()).map { Leg.fromJson(arr.getJSONObject(it)) },
                 transfers = o.optInt("transfers"),
                 status = o.optString("status"),
+                live = o.optBoolean("live", false),
             )
         }
     }
 }
 
-enum class StatusKind { OK, WARN, BAD }
+/** NEUTRAL — данных реального времени нет, показываем только расписание. */
+enum class StatusKind { OK, WARN, BAD, NEUTRAL }
 
 data class JourneyStatus(val text: String, val kind: StatusKind)
 
-fun Journey.statusInfo(): JourneyStatus {
+/**
+ * @param fresh данные получены недавно. Если кэш старый, «Вовремя» уже нельзя утверждать.
+ */
+fun Journey.statusInfo(fresh: Boolean = true): JourneyStatus {
     val d = maxOf(delayMinutes, arrivalDelayMinutes)
     return when {
         cancelled -> JourneyStatus("Отменён", StatusKind.BAD)
         d > 0 -> JourneyStatus("Задержка +$d мин", StatusKind.WARN)
-        status == "SIGNIFICANT_DELAYS" -> JourneyStatus("Возможны задержки", StatusKind.WARN)
-        status == "REDUCED_SERVICE" || status == "DETOUR" || status == "MODIFIED_SERVICE" ->
-            JourneyStatus("Изменения в движении", StatusKind.WARN)
-        else -> JourneyStatus("Вовремя", StatusKind.OK)
+        live && fresh -> JourneyStatus("Вовремя", StatusKind.OK)
+        else -> JourneyStatus("По расписанию", StatusKind.NEUTRAL)
     }
 }
 

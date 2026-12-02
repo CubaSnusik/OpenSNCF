@@ -26,6 +26,7 @@ import com.opensncf.app.ui.MainActivity
 object WidgetUpdater {
 
     private const val STALE_AFTER_MS = 20 * 60_000L
+    private const val LIVE_FRESH_MS = 30 * 60_000L
     private const val TRAIN_PX = 480
 
     private const val GREEN = 0xFF2E9E5B.toInt()
@@ -168,16 +169,17 @@ object WidgetUpdater {
             v.setChronometerCountDown(R.id.ch_until, true)
 
             // Статус; отменённые перед этим поездом — отдельной красной строкой
-            val st = main.statusInfo()
+            // Кэш старше 30 минут: задержки могли измениться, «Вовремя» не утверждаем
+            val st = main.statusInfo(fresh = cache != null && now - cache.fetchedAt < LIVE_FRESH_MS)
             val status = SpannableStringBuilder()
             if (pick.cancelledBefore.isNotEmpty()) {
                 val times = pick.cancelledBefore.joinToString(", ") { Fmt.time(it.departure) }
                 val word = if (pick.cancelledBefore.size == 1) "Отменён" else "Отменены"
                 status.appendColored("$word $times\n", RED)
             }
-            status.appendColored(st.text, statusColor(st.kind))
+            status.appendColored(st.text, statusColor(st.kind, secondary))
             v.setTextViewText(R.id.tv_status, status)
-            v.setTextColor(R.id.tv_status, statusColor(st.kind))
+            v.setTextColor(R.id.tv_status, statusColor(st.kind, secondary))
 
             val later = pick.later.take(3)
             nextVisibility(later.isNotEmpty())
@@ -212,10 +214,11 @@ object WidgetUpdater {
         setSpan(ForegroundColorSpan(color), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
     }
 
-    private fun statusColor(kind: StatusKind): Int = when (kind) {
+    private fun statusColor(kind: StatusKind, secondary: Int): Int = when (kind) {
         StatusKind.OK -> GREEN
         StatusKind.WARN -> ORANGE
         StatusKind.BAD -> RED
+        StatusKind.NEUTRAL -> secondary
     }
 
     // ---- Будильники ----

@@ -73,7 +73,7 @@ class GeoWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
         val res = catching { TrainRepository.locateAndApply(ctx, explicit = false) }.getOrNull()
         if (res is TrainRepository.LocateResult.Changed) {
             WidgetUpdater.renderAll(ctx)
-            catching { TrainRepository.refreshHome(ctx, foreground = false) }
+            catching { TrainRepository.refreshHome(ctx) }
         }
         return Result.success()
     }

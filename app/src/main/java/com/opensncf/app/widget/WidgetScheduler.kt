@@ -63,7 +63,7 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
             return Result.success()
         }
         return try {
-            TrainRepository.refreshHome(applicationContext, foreground = false)
+            TrainRepository.refreshHome(applicationContext)
             Result.success()
         } catch (e: CancellationException) {
             throw e // задачу заменила новая (⇄ / ↻) — это не ошибка, ничего не пишем

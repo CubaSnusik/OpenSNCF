@@ -16,6 +16,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,6 +89,14 @@ import kotlinx.coroutines.launch
 val EXAMPLE_FROM = Station("87212118", "Vendenheim")
 val EXAMPLE_TO = Station("87212027", "Strasbourg")
 
+/** Данные моложе этого не перезагружаем при входе на вкладку. */
+private const val FRESH_MS = 2 * 60_000L
+
+/** Когда последний раз автоматически определяли место (живёт, пока жив процесс). */
+private object AutoLocateThrottle {
+    var last = 0L
+}
+
 @Composable
 fun HomeScreen(prefs: Prefs) {
     val context = LocalContext.current
@@ -129,9 +138,14 @@ fun HomeScreen(prefs: Prefs) {
     }
 
     // Вернулись в приложение: подхватываем изменения с виджета и (в авто-режиме) смотрим, где ты.
+    // GPS не чаще раза в 5 минут: событие срабатывает и при каждом переключении на эту вкладку.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         version++
-        if (prefs.autoGeo && prefs.isConfigured && Locator.hasPermission(context) && !TrainRepository.inTrip(context)) {
+        val t = System.currentTimeMillis()
+        if (prefs.autoGeo && prefs.isConfigured && Locator.hasPermission(context) &&
+            !TrainRepository.inTrip(context) && t - AutoLocateThrottle.last > 5 * 60_000L
+        ) {
+            AutoLocateThrottle.last = t
             doLocate(false)
         }
     }
@@ -189,14 +203,16 @@ private fun HomeBody(
     val currentKey by rememberUpdatedState(routeKey)
 
     // Всё состояние списка привязано к маршруту: сменили маршрут — начинаем с кэша нового.
-    var journeys by remember(routeKey) { mutableStateOf(if (configured) TrainRepository.cached(context)?.journeys.orEmpty() else emptyList()) }
+    val initial = remember(routeKey) { if (configured) TrainRepository.cached(context) else null }
+    var journeys by remember(routeKey) { mutableStateOf(initial?.journeys.orEmpty()) }
+    var fetchedAt by remember(routeKey) { mutableLongStateOf(initial?.fetchedAt ?: 0L) }
     var loading by remember(routeKey) { mutableStateOf(false) }
     var error by remember(routeKey) { mutableStateOf<String?>(null) }
     var lastLoad by remember(routeKey) { mutableLongStateOf(0L) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val status by Timetable.status.collectAsState()
 
-    fun load() {
+    fun load(forcePlatforms: Boolean = false) {
         if (loading || !configured) return
         val key = routeKey
         loading = true
@@ -204,8 +220,17 @@ private fun HomeBody(
         lastLoad = System.currentTimeMillis()
         scope.launch {
             try {
-                val list = TrainRepository.refreshHome(context)
-                if (key == currentKey) journeys = list
+                // Список показываем сразу, платформы (если будут) подменят его чуть позже
+                val list = TrainRepository.refreshHome(context, forcePlatforms) { first ->
+                    if (key == currentKey) {
+                        journeys = first
+                        fetchedAt = System.currentTimeMillis()
+                    }
+                }
+                if (key == currentKey) {
+                    journeys = list
+                    fetchedAt = System.currentTimeMillis()
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -216,7 +241,26 @@ private fun HomeBody(
         }
     }
 
-    LaunchedEffect(routeKey) { load() }
+    /**
+     * Вход на вкладку / возврат в приложение: сначала берём кэш, если его успел обновить виджет,
+     * и идём в сеть, только если данные старше 2 минут (а не при каждом переключении вкладок).
+     */
+    fun refreshIfStale() {
+        if (!configured) return
+        TrainRepository.cached(context)?.let { c ->
+            if (c.fetchedAt > fetchedAt) {
+                journeys = c.journeys
+                fetchedAt = c.fetchedAt
+            }
+        }
+        if (System.currentTimeMillis() - fetchedAt > FRESH_MS) load()
+    }
+
+    LaunchedEffect(routeKey) { refreshIfStale() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        now = System.currentTimeMillis()
+        refreshIfStale()
+    }
     LaunchedEffect(Unit) {
         while (true) {
             delay(20_000)
@@ -225,9 +269,11 @@ private fun HomeBody(
     }
 
     val upcoming = remember(journeys, now) { TrainRepository.upcoming(journeys, now) }
+    // Поезда на сегодня кончаются: подгружаем следующие, но не чаще раза в 5 минут
     LaunchedEffect(upcoming.size, now) {
-        if (configured && upcoming.size < 2 && now - lastLoad > 60_000) load()
+        if (configured && upcoming.size < 2 && now - lastLoad > 5 * 60_000L) load()
     }
+    val platformsAuto = remember(now) { TrainRepository.platformsAutoAllowed(context) }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -295,9 +341,16 @@ private fun HomeBody(
                         },
                         label = "nextTrain",
                         modifier = Modifier.animateItem(),
-                    ) { j -> NextTrainCard(j, now) }
+                    ) { j ->
+                        NextTrainCard(
+                            j, now,
+                            // На мобильном интернете платформу (14 МБ) грузим только по нажатию
+                            onLoadPlatform = if (!platformsAuto && !loading) ({ load(forcePlatforms = true) }) else null,
+                        )
+                    }
                 }
-                loading || lastLoad == 0L -> {
+                // Скелетон: идёт загрузка или по этому маршруту ещё ни разу не загружали
+                loading || (fetchedAt == 0L && lastLoad == 0L) -> {
                     item(key = "sk-next") { Box(Modifier.animateItem()) { NextTrainSkeleton() } }
                     item(key = "sk-title") { SkeletonLine(110.dp, 18.dp) }
                     items(3, key = { "sk-$it" }) { Box(Modifier.animateItem()) { JourneyCardSkeleton() } }
@@ -434,7 +487,7 @@ private fun CancelledBanner(cancelled: List<Journey>, hasNext: Boolean) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NextTrainCard(j: Journey, now: Long) {
+private fun NextTrainCard(j: Journey, now: Long, onLoadPlatform: (() -> Unit)?) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         modifier = Modifier.fillMaxWidth(),
@@ -454,11 +507,17 @@ private fun NextTrainCard(j: Journey, now: Long) {
             }
             Spacer(Modifier.height(6.dp))
             val leg = j.mainLeg
+            val soon = j.departure - now in 0..60 * 60_000L
             if (leg.depPlatform.isNotEmpty()) {
                 PlatformBadge(leg.depPlatform, big = true)
+            } else if (soon && onLoadPlatform != null) {
+                // Мобильный интернет: платформу не качаем сами, предлагаем кнопку
+                TextButton(onClick = onLoadPlatform, contentPadding = PaddingValues(0.dp)) {
+                    Text("Загрузить платформу (около 14 МБ)")
+                }
             } else if (j.departure - now < 3 * 3_600_000L) {
                 Text(
-                    "Платформа ещё не объявлена (обычно за ~20 мин)",
+                    "Платформа ещё не объявлена, обычно её объявляют за 20 минут",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                 )

@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +47,7 @@ import com.opensncf.app.data.Fmt
 import com.opensncf.app.data.Journey
 import com.opensncf.app.data.Prefs
 import com.opensncf.app.data.Timetable
+import com.opensncf.app.data.TrainRepository
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -71,6 +73,8 @@ fun ScheduleScreen(prefs: Prefs, settingsVersion: Int) {
     var picker by remember { mutableStateOf<Int?>(null) } // 0 — откуда, 1 — куда
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val status by Timetable.status.collectAsState()
+    // Номер текущего поиска: устаревшие результаты (смена вокзалов, новый поиск) не применяем
+    var searchId by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         while (true) {
@@ -85,6 +89,7 @@ fun ScheduleScreen(prefs: Prefs, settingsVersion: Int) {
         if (loading) return
         loading = true
         error = null
+        val id = ++searchId
         scope.launch {
             try {
                 val start = if (more && results.isNotEmpty()) {
@@ -97,12 +102,21 @@ fun ScheduleScreen(prefs: Prefs, settingsVersion: Int) {
                     (results + list).distinctBy { it.key }.sortedBy { it.departure }
                 } else list
                 searched = true
+                loading = false
+
+                // Платформы: после показа результатов и только по Wi-Fi или если разрешено.
+                // Пересобираем первую страницу, если пользователь не начал другой поиск.
+                if (!more && Timetable.platformsWanted(list) && TrainRepository.platformsAutoAllowed(context) &&
+                    Timetable.fetchPlatforms() && id == searchId
+                ) {
+                    results = Timetable.journeys(context, f.id, t.id, start, count = 8)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Ошибка загрузки"
+                if (id == searchId) error = e.message ?: "Ошибка загрузки"
             } finally {
-                loading = false
+                if (id == searchId) loading = false
             }
         }
     }
@@ -126,7 +140,7 @@ fun ScheduleScreen(prefs: Prefs, settingsVersion: Int) {
                 onPickFrom = { picker = 0 }, onPickTo = { picker = 1 },
                 onSwap = {
                     val tmp = from; from = to; to = tmp
-                    results = emptyList(); searched = false
+                    results = emptyList(); searched = false; searchId++
                 },
                 onLocate = null,
             )
@@ -203,7 +217,7 @@ fun ScheduleScreen(prefs: Prefs, settingsVersion: Int) {
             onPick = {
                 if (which == 0) from = it else to = it
                 picker = null
-                results = emptyList(); searched = false
+                results = emptyList(); searched = false; searchId++
             },
         )
     }
