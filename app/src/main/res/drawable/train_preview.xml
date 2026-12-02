@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Статичная версия поезда (для превью виджета). Та же геометрия, что в TrainRenderer, 320x100. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="160dp"
+    android:height="50dp"
+    android:viewportWidth="320"
+    android:viewportHeight="100">
+    <path android:fillColor="#22000000" android:pathData="M10,91.5a150,5.5 0,1 0,300 0a150,5.5 0,1 0,-300 0z" />
+    <path android:fillColor="#7C848D" android:pathData="M0,91.5h320v2.5h-320z" />
+    <path android:fillColor="#4A515A" android:pathData="M128,12.5h25.6v3.5h-25.6z" />
+    <path android:strokeColor="#4A515A" android:strokeWidth="1.4" android:strokeLineCap="round"
+        android:pathData="M134.4,12.5L148.8,7.5L139.2,3M124.8,3H156.8" />
+    <path android:fillColor="#3A3F46" android:pathData="M33.6,78h48v9h-48zM187.2,78h48v9h-48z" />
+    <path android:fillColor="#2B2F36"
+        android:pathData="M44.8,87m-5.2,0a5.2,5.2 0,1 1,10.4 0a5.2,5.2 0,1 1,-10.4 0M70.4,87m-5.2,0a5.2,5.2 0,1 1,10.4 0a5.2,5.2 0,1 1,-10.4 0M198.4,87m-5.2,0a5.2,5.2 0,1 1,10.4 0a5.2,5.2 0,1 1,-10.4 0M224,87m-5.2,0a5.2,5.2 0,1 1,10.4 0a5.2,5.2 0,1 1,-10.4 0" />
+    <group>
+        <clip-path android:pathData="M18,16L230,16C276.75,16 315,52.3 315,74.1Q315,82 305.1,82L18,82Q10,82 10,74L10,24Q10,16 18,16Z" />
+        <path android:fillColor="#F3F4F6"
+            android:pathData="M0,0h320v100h-320z" />
+        <path android:fillColor="#4FA3D9"
+            android:pathData="M8,55.5L210.8,55.5C242.8,55.5 289.4,39.5 317,29.5L317,100L8,100Z" />
+        <path android:fillColor="#1D4E89"
+            android:pathData="M8,60L210.8,60C242.8,60 289.4,44 317,34L317,100L8,100Z" />
+    </group>
+    <path android:fillColor="#1E2A36" android:pathData="M24,28h198.8a4,4 0,0 1,4 4v8a4,4 0,0 1,-4 4h-198.8a4,4 0,0 1,-4 -4v-8a4,4 0,0 1,4 -4z" />
+    <path android:fillColor="#1E2A36" android:pathData="M239.6,27L260.4,27Q275.2,28 295.6,47L239.6,47Z" />
+    <path android:fillColor="#1E2A36" android:pathData="M101.8,29h14v20h-14zM188.2,29h14v20h-14z" />
+    <path android:strokeColor="#66000000" android:strokeWidth="1.2"
+        android:pathData="M99.2,23.5h19.2v55.5h-19.2zM108.8,23.5v55.5M185.6,23.5h19.2v55.5h-19.2zM195.2,23.5v55.5" />
+    <path android:fillColor="#FFF3C4" android:pathData="M300.8,66m-4,0a4,2.5 0,1 1,8 0a4,2.5 0,1 1,-8 0" />
+    <path android:strokeColor="#40000000" android:strokeWidth="1"
+        android:pathData="M18,16L230,16C276.75,16 315,52.3 315,74.1Q315,82 305.1,82L18,82Q10,82 10,74L10,24Q10,16 18,16Z" />
+</vector>

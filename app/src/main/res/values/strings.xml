@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OpenSNCF</string>
+    <string name="widget_name">Мой поезд</string>
+    <string name="widget_description">Ближайший поезд по вашему маршруту</string>
+</resources>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Иконка: тот же поезд, уменьшенный в безопасную зону 108dp адаптивной иконки -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.21"
+        android:scaleY="0.21"
+        android:translateX="20.4"
+        android:translateY="43.5">
+        <path android:fillColor="#FFFFFF" android:pathData="M0,91.5h320v3h-320z" />
+        <path android:fillColor="#0F2A4D"
+            android:pathData="M44.8,87m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0M70.4,87m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0M198.4,87m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0M224,87m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+        <group>
+            <clip-path android:pathData="M18,16L230,16C276.75,16 315,52.3 315,74.1Q315,82 305.1,82L18,82Q10,82 10,74L10,24Q10,16 18,16Z" />
+            <path android:fillColor="#F3F4F6" android:pathData="M0,0h320v100h-320z" />
+            <path android:fillColor="#4FA3D9" android:pathData="M8,55.5L210.8,55.5C242.8,55.5 289.4,39.5 317,29.5L317,100L8,100Z" />
+            <path android:fillColor="#1D4E89" android:pathData="M8,60L210.8,60C242.8,60 289.4,44 317,34L317,100L8,100Z" />
+        </group>
+        <path android:fillColor="#1E2A36" android:pathData="M24,28h198.8a4,4 0,0 1,4 4v8a4,4 0,0 1,-4 4h-198.8a4,4 0,0 1,-4 -4v-8a4,4 0,0 1,4 -4z" />
+        <path android:fillColor="#1E2A36" android:pathData="M239.6,27L260.4,27Q275.2,28 295.6,47L239.6,47Z" />
+    </group>
+</vector>

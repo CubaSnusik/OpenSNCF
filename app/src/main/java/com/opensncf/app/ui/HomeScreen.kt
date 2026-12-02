@@ -1,0 +1,477 @@
+package com.opensncf.app.ui
+
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.SwapVert
+import androidx.compose.material.icons.filled.TripOrigin
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.opensncf.app.data.Fmt
+import com.opensncf.app.data.Journey
+import com.opensncf.app.data.Locator
+import com.opensncf.app.data.Prefs
+import com.opensncf.app.data.Station
+import com.opensncf.app.data.Timetable
+import com.opensncf.app.data.TrainRepository
+import com.opensncf.app.data.TrainRepository.LocateResult
+import com.opensncf.app.data.catching
+import com.opensncf.app.widget.WidgetUpdater
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+// Коды UIC из расписания SNCF
+val EXAMPLE_FROM = Station("87212118", "Vendenheim")
+val EXAMPLE_TO = Station("87212027", "Strasbourg")
+
+@Composable
+fun HomeScreen(prefs: Prefs) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var version by remember { mutableIntStateOf(0) }
+    val from = remember(version) { prefs.from }
+    val to = remember(version) { prefs.to }
+    var picker by remember { mutableStateOf<Int?>(null) }
+    var info by remember { mutableStateOf<String?>(null) }
+    var locating by remember { mutableStateOf(false) }
+
+    fun changed() {
+        version++
+        WidgetUpdater.renderAll(context)
+    }
+
+    fun doLocate(explicit: Boolean) {
+        locating = true
+        if (explicit) info = null
+        scope.launch {
+            val r = catching { TrainRepository.locateAndApply(context, explicit) }.getOrElse { LocateResult.NoLocation }
+            locating = false
+            if (explicit) {
+                info = when (r) {
+                    is LocateResult.Changed -> "Вы у вокзала ${r.from.name}"
+                    is LocateResult.Same -> "Вы у вокзала ${r.from.name}"
+                    LocateResult.NoPermission -> "Нет доступа к геолокации"
+                    LocateResult.NoLocation -> "Не удалось определить местоположение. Включите геолокацию."
+                    LocateResult.FarFromMyPlaces -> "Рядом нет ваших вокзалов"
+                }
+            }
+            if (r is LocateResult.Changed) changed()
+        }
+    }
+
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (Locator.hasPermission(context)) doLocate(true) else info = "Нет доступа к геолокации"
+    }
+
+    // Вернулись в приложение: подхватываем изменения с виджета и (в авто-режиме) смотрим, где ты.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        version++
+        if (prefs.autoGeo && prefs.isConfigured && Locator.hasPermission(context) && !TrainRepository.inTrip(context)) {
+            doLocate(false)
+        }
+    }
+
+    run {
+        HomeBody(
+            from = from,
+            to = to,
+            info = info,
+            locating = locating,
+            onPickFrom = { picker = 0 },
+            onPickTo = { picker = 1 },
+            onSwap = { prefs.swap(); changed() },
+            onLocate = {
+                if (Locator.hasPermission(context)) doLocate(true)
+                else permission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+            },
+            onExample = { prefs.from = EXAMPLE_FROM; prefs.to = EXAMPLE_TO; changed() },
+        )
+    }
+
+    picker?.let { which ->
+        StationPickerDialog(
+            title = if (which == 0) "Откуда едем?" else "Куда едем?",
+            onDismiss = { picker = null },
+            onPick = { st ->
+                picker = null
+                if (which == 0) {
+                    if (st.id == to?.id) prefs.swap() else prefs.from = st
+                } else {
+                    if (st.id == from?.id) prefs.swap() else prefs.to = st
+                }
+                changed()
+            },
+        )
+    }
+}
+
+@Composable
+private fun HomeBody(
+    from: Station?,
+    to: Station?,
+    info: String?,
+    locating: Boolean,
+    onPickFrom: () -> Unit,
+    onPickTo: () -> Unit,
+    onSwap: () -> Unit,
+    onLocate: () -> Unit,
+    onExample: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val configured = from != null && to != null
+    val routeKey = "${from?.id}|${to?.id}"
+    val currentKey by rememberUpdatedState(routeKey)
+
+    // Всё состояние списка привязано к маршруту: сменили маршрут — начинаем с кэша нового.
+    var journeys by remember(routeKey) { mutableStateOf(if (configured) TrainRepository.cached(context)?.journeys.orEmpty() else emptyList()) }
+    var loading by remember(routeKey) { mutableStateOf(false) }
+    var error by remember(routeKey) { mutableStateOf<String?>(null) }
+    var lastLoad by remember(routeKey) { mutableLongStateOf(0L) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val status by Timetable.status.collectAsState()
+
+    fun load() {
+        if (loading || !configured) return
+        val key = routeKey
+        loading = true
+        error = null
+        lastLoad = System.currentTimeMillis()
+        scope.launch {
+            try {
+                val list = TrainRepository.refreshHome(context)
+                if (key == currentKey) journeys = list
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (key == currentKey) error = e.message ?: "Ошибка загрузки"
+            } finally {
+                if (key == currentKey) loading = false
+            }
+        }
+    }
+
+    LaunchedEffect(routeKey) { load() }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(20_000)
+            now = System.currentTimeMillis()
+        }
+    }
+
+    val upcoming = remember(journeys, now) { TrainRepository.upcoming(journeys, now) }
+    LaunchedEffect(upcoming.size, now) {
+        if (configured && upcoming.size < 2 && now - lastLoad > 60_000) load()
+    }
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Мой поезд", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                if (configured) {
+                    if (loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+                    else IconButton(onClick = { load() }) { Icon(Icons.Filled.Refresh, "Обновить") }
+                }
+            }
+        }
+
+        item {
+            RouteCard(
+                from = from, to = to, locating = locating,
+                onPickFrom = onPickFrom, onPickTo = onPickTo, onSwap = onSwap, onLocate = onLocate,
+            )
+        }
+
+        if (!configured) {
+            item {
+                Text(
+                    "Нажмите на «Откуда» и «Куда» и выберите вокзалы. Маршрут сохранится сам.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            item {
+                AssistChip(onClick = onExample, label = { Text("Пример: Vendenheim → Strasbourg") })
+            }
+        }
+
+        info?.let { item(key = "info") { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.animateItem()) } }
+        status?.let { s ->
+            item(key = "status") {
+                Column(Modifier.animateItem()) {
+                    Text(s, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                }
+            }
+        }
+        error?.let { item(key = "error") { Box(Modifier.animateItem()) { ErrorCard(it) } } }
+
+        if (configured) {
+            val pick = TrainRepository.pickNext(upcoming)
+            val next = pick.main
+            if (pick.cancelledBefore.isNotEmpty()) {
+                item(key = "cancelled-" + pick.cancelledBefore.joinToString { it.departure.toString() }) {
+                    Box(Modifier.animateItem()) { CancelledBanner(pick.cancelledBefore, hasNext = next != null) }
+                }
+            }
+            when {
+                next != null -> item(key = "next") {
+                    // Сменился ближайший поезд — новый «подъезжает», старый уходит влево.
+                    AnimatedContent(
+                        targetState = next,
+                        contentKey = { it.departure },
+                        transitionSpec = {
+                            (slideInHorizontally { it / 3 } + fadeIn(tween(400))) togetherWith
+                                (slideOutHorizontally { -it / 3 } + fadeOut(tween(250)))
+                        },
+                        label = "nextTrain",
+                        modifier = Modifier.animateItem(),
+                    ) { j -> NextTrainCard(j, now) }
+                }
+                loading || lastLoad == 0L -> {
+                    item(key = "sk-next") { Box(Modifier.animateItem()) { NextTrainSkeleton() } }
+                    item(key = "sk-title") { SkeletonLine(110.dp, 18.dp) }
+                    items(3, key = { "sk-$it" }) { Box(Modifier.animateItem()) { JourneyCardSkeleton() } }
+                }
+                else -> item(key = "empty") {
+                    Text(
+                        "Ближайших прямых поездов не найдено",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(8.dp).animateItem(),
+                    )
+                }
+            }
+            if (pick.later.isNotEmpty()) {
+                item(key = "nextTitle") {
+                    Text("Следующие", style = MaterialTheme.typography.titleMedium, modifier = Modifier.animateItem())
+                }
+                items(pick.later.distinctBy { it.key }, key = { it.key }) {
+                    Box(Modifier.animateItem()) { JourneyCard(it, now) }
+                }
+            }
+            item(key = "footer") {
+                Text(
+                    "Открытые данные SNCF. Только прямые поезда, время парижское.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.animateItem(),
+                )
+            }
+        }
+    }
+}
+
+/** Карточка маршрута: нажми на вокзал, чтобы сменить; ⇅ — обратно; 📍 — я здесь. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RouteCard(
+    from: Station?,
+    to: Station?,
+    locating: Boolean,
+    onPickFrom: () -> Unit,
+    onPickTo: () -> Unit,
+    onSwap: () -> Unit,
+    onLocate: (() -> Unit)?,
+) {
+    var turns by remember { mutableIntStateOf(0) }
+    val rotation by animateFloatAsState(turns * 180f, tween(450), label = "swapRotation")
+    Card(Modifier.fillMaxWidth().animateContentSize()) {
+        Column(Modifier.padding(vertical = 8.dp)) {
+            StationRow(Icons.Filled.TripOrigin, "Откуда", from, onPickFrom)
+            HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp))
+            StationRow(Icons.Filled.Flag, "Куда", to, onPickTo)
+            FlowRow(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalButton(onClick = { turns++; onSwap() }, enabled = from != null && to != null) {
+                    Icon(Icons.Filled.SwapVert, null, modifier = Modifier.rotate(rotation))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Обратно")
+                }
+                if (onLocate != null) {
+                    FilledTonalButton(onClick = onLocate, enabled = !locating) {
+                        if (locating) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Icon(Icons.Filled.LocationOn, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Я здесь")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StationRow(icon: ImageVector, label: String, station: Station?, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Название «прокручивается», когда вокзал меняется (например, при развороте маршрута).
+            AnimatedContent(
+                targetState = station,
+                contentKey = { it?.id },
+                transitionSpec = {
+                    (slideInVertically { it } + fadeIn()) togetherWith (slideOutVertically { -it } + fadeOut())
+                },
+                label = "stationName",
+            ) { st ->
+                Text(
+                    st?.name ?: "Выбрать вокзал",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (st == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
+    }
+}
+
+/** «Поезд 12:34 (TER 830525) отменён — вот следующий». */
+@Composable
+private fun CancelledBanner(cancelled: List<Journey>, hasNext: Boolean) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.errorContainer,
+            contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Cancel, null)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                val what = cancelled.joinToString(", ") { "${Fmt.time(it.departure)} (${it.trainsSummary})" }
+                Text(
+                    if (cancelled.size == 1) "Поезд $what отменён" else "Поезда $what отменены",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    if (hasNext) "Ниже следующий поезд" else "Других поездов в ближайшее время нет",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun NextTrainCard(j: Journey, now: Long) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            Text("Ближайший поезд, ${Fmt.until(j.departure, now)}", style = MaterialTheme.typography.labelLarge)
+            Spacer(Modifier.height(8.dp))
+            TrainImage(j.mainLeg, Modifier.fillMaxWidth(), animateArrival = true)
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(Fmt.time(j.departure), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+                Text(
+                    "→ ${Fmt.time(j.arrival)}",
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+            val leg = j.mainLeg
+            if (leg.depPlatform.isNotEmpty()) {
+                PlatformBadge(leg.depPlatform, big = true)
+            } else if (j.departure - now < 3 * 3_600_000L) {
+                Text(
+                    "Платформа ещё не объявлена (обычно за ~20 мин)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+            StatusLine(j)
+            Text("${j.trainsSummary}, в пути ${Fmt.duration(j.durationSec)}", style = MaterialTheme.typography.bodyMedium)
+            if (leg.arrPlatform.isNotEmpty()) {
+                Text("Прибытие в ${leg.to}: платформа ${leg.arrPlatform}", style = MaterialTheme.typography.bodySmall)
+            }
+            if (j.mainLeg.direction.isNotBlank()) {
+                Text("Направление: ${j.mainLeg.direction}", style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}

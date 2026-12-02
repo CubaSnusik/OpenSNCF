@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#1D4E89</color>
+    <color name="widget_bg">#F2FFFFFF</color>
+    <color name="widget_text">#1B1F24</color>
+    <color name="widget_text_secondary">#5B6570</color>
+    <color name="widget_pill">#DDE8F7</color>
+    <color name="widget_pill_text">#0B2547</color>
+</resources>

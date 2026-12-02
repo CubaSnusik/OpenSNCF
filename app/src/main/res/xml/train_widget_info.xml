@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Можно уменьшить до ~2×1: тогда виджет переключается на компактную раскладку без поезда -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_description"
+    android:initialLayout="@layout/widget_train"
+    android:minWidth="250dp"
+    android:minHeight="130dp"
+    android:minResizeWidth="140dp"
+    android:minResizeHeight="60dp"
+    android:previewImage="@drawable/train_preview"
+    android:previewLayout="@layout/widget_train"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />
