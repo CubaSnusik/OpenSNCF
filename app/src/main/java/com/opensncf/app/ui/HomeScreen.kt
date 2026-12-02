@@ -84,6 +84,8 @@ import com.opensncf.app.data.TrainRepository.LocateResult
 import com.opensncf.app.data.catching
 import com.opensncf.app.widget.WidgetUpdater
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -113,7 +115,7 @@ fun HomeScreen(prefs: Prefs) {
 
     fun changed() {
         version++
-        WidgetUpdater.renderAll(context)
+        WidgetUpdater.renderAllAsync(context)
     }
 
     fun doLocate(explicit: Boolean) {
@@ -250,13 +252,17 @@ private fun HomeBody(
      */
     fun refreshIfStale() {
         if (!configured) return
-        TrainRepository.cached(context)?.let { c ->
-            if (c.fetchedAt > fetchedAt) {
+        val key = routeKey
+        scope.launch {
+            // Разбор кэша (JSON) — в фоне, чтобы не дёргать анимацию входа на вкладку
+            val c = withContext(Dispatchers.IO) { TrainRepository.cached(context) }
+            if (key != currentKey) return@launch
+            if (c != null && c.fetchedAt > fetchedAt) {
                 journeys = c.journeys
                 fetchedAt = c.fetchedAt
             }
+            if (System.currentTimeMillis() - fetchedAt > FRESH_MS) load()
         }
-        if (System.currentTimeMillis() - fetchedAt > FRESH_MS) load()
     }
 
     LaunchedEffect(routeKey) { refreshIfStale() }
@@ -400,7 +406,7 @@ fun RouteCard(
 ) {
     var turns by remember { mutableIntStateOf(0) }
     val rotation by animateFloatAsState(turns * 180f, tween(450), label = "swapRotation")
-    Card(Modifier.fillMaxWidth().animateContentSize()) {
+    Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(vertical = 8.dp)) {
             StationRow(Icons.Filled.TripOrigin, stringResource(R.string.from), from, onPickFrom)
             HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp))

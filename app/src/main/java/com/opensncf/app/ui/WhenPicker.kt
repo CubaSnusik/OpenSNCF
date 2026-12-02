@@ -98,7 +98,7 @@ fun WhenPicker(at: LocalDateTime?, onChange: (LocalDateTime?) -> Unit) {
                 DayCard(
                     top = top,
                     big = d.dayOfMonth.toString(),
-                    bottom = d.format(DateTimeFormatter.ofPattern("MMM", Txt.locale)),
+                    bottom = Fmt.month(d),
                     selected = d == selDate,
                     onClick = { pickDay(d) },
                 )
@@ -108,7 +108,7 @@ fun WhenPicker(at: LocalDateTime?, onChange: (LocalDateTime?) -> Unit) {
                 DayCard(
                     top = stringResource(R.string.other_date),
                     big = if (far) selDate.dayOfMonth.toString() else null,
-                    bottom = if (far) selDate.format(DateTimeFormatter.ofPattern("MMM", Txt.locale)) else null,
+                    bottom = if (far) Fmt.month(selDate) else null,
                     selected = far,
                     onClick = { showDate = true },
                 )

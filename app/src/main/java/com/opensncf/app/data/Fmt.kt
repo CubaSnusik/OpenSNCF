@@ -15,18 +15,29 @@ object Fmt {
 
     fun date(ms: Long): LocalDate = Instant.ofEpochMilli(ms).atZone(PARIS).toLocalDate()
 
+    /** Форматтеры под язык приложения: создаются один раз на язык, а не на каждую карточку. */
+    private val formatters = java.util.concurrent.ConcurrentHashMap<String, DateTimeFormatter>()
+
+    private fun fmt(pattern: String): DateTimeFormatter {
+        val locale = Txt.locale
+        return formatters.getOrPut("$pattern|${locale.toLanguageTag()}") { DateTimeFormatter.ofPattern(pattern, locale) }
+    }
+
     /** «Сегодня», «Завтра» или «ср, 4 дек.» на языке приложения. */
     fun day(d: LocalDate): String {
         val today = LocalDate.now(PARIS)
         return when (d) {
             today -> Txt.s(R.string.today)
             today.plusDays(1) -> Txt.s(R.string.tomorrow)
-            else -> d.format(DateTimeFormatter.ofPattern("EEE d MMM", Txt.locale))
+            else -> d.format(fmt("EEE d MMM"))
         }
     }
 
     /** Короткий день недели («ср», «mer.», «Wed») на языке приложения. */
-    fun weekday(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEE", Txt.locale))
+    fun weekday(d: LocalDate): String = d.format(fmt("EEE"))
+
+    /** Короткий месяц («дек.», «déc.», «Dec») на языке приложения. */
+    fun month(d: LocalDate): String = d.format(fmt("MMM"))
 
     fun duration(sec: Int): String {
         val m = (sec + 59) / 60

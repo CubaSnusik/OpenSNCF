@@ -39,6 +39,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.opensncf.app.R
 import com.opensncf.app.data.Locator
 import com.opensncf.app.widget.TrainWidgetProvider
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Состояние разрешений и системных настроек, от которых зависит работа приложения. */
 data class PermState(
@@ -147,12 +151,26 @@ object Perms {
     }
 }
 
-/** Состояние разрешений, обновляется при каждом возврате в приложение (например, из настроек). */
+/** Последнее известное состояние: новый экран показывает его сразу, без опроса системы. */
+@Volatile private var lastPermState: PermState? = null
+
+/**
+ * Состояние разрешений, обновляется при каждом возврате в приложение (например, из настроек).
+ * Опрос системных служб (будильники, батарея, геолокация, виджеты) идёт в фоне,
+ * чтобы не тормозить анимации при входе на экран.
+ */
 @Composable
 fun rememberPermState(): PermState {
     val context = LocalContext.current
-    var state by remember { mutableStateOf(Perms.read(context)) }
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { state = Perms.read(context) }
+    val scope = rememberCoroutineScope()
+    var state by remember { mutableStateOf(lastPermState ?: Perms.read(context).also { lastPermState = it }) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        scope.launch {
+            val fresh = withContext(Dispatchers.IO) { Perms.read(context) }
+            lastPermState = fresh
+            if (fresh != state) state = fresh
+        }
+    }
     return state
 }
 

@@ -23,6 +23,7 @@ import com.opensncf.app.data.statusInfo
 import com.opensncf.app.render.TrainRenderer
 import com.opensncf.app.render.TrainStyles
 import com.opensncf.app.ui.MainActivity
+import kotlinx.coroutines.launch
 
 object WidgetUpdater {
 
@@ -40,6 +41,16 @@ object WidgetUpdater {
         FULL(R.layout.widget_train),            // с картинкой поезда
         COMPACT(R.layout.widget_train_compact), // без поезда
         MINI(R.layout.widget_train_compact),    // без поезда и без строки «Далее»
+    }
+
+    private val background = kotlinx.coroutines.CoroutineScope(
+        kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default,
+    )
+
+    /** Перерисовать виджеты в фоне: для вызовов из интерфейса (не тормозит анимации). */
+    fun renderAllAsync(context: Context) {
+        val app = context.applicationContext
+        background.launch { runCatching { renderAll(app) } }
     }
 
     private fun ids(context: Context): IntArray =

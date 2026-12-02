@@ -47,24 +47,29 @@ object AppLocale {
 /** Тексты вне экранов (виджет, фоновые задачи, сообщения об ошибках) на языке приложения. */
 object Txt {
     private lateinit var app: Context
-    @Volatile private var cached: Pair<String, Context>? = null
+
+    private class Cache(val tag: String, val context: Context, val locale: Locale)
+    @Volatile private var cached: Cache? = null
 
     fun init(context: Context) {
         app = context.applicationContext
     }
 
+    /** Сбросить после смены языка (и при смене языка системы — см. OpenSncfApp). */
     fun reset() {
         cached = null
     }
 
-    private fun ctx(): Context {
+    private fun cache(): Cache {
+        cached?.let { return it }
         val tag = AppLocale.get(app)
-        cached?.let { if (it.first == tag) return it.second }
-        return AppLocale.wrap(app).also { cached = tag to it }
+        return Cache(tag, AppLocale.wrap(app), AppLocale.locale(app)).also { cached = it }
     }
 
-    fun s(@StringRes id: Int, vararg args: Any): String =
-        if (args.isEmpty()) ctx().getString(id) else ctx().getString(id, *args)
+    fun s(@StringRes id: Int, vararg args: Any): String {
+        val c = cache().context
+        return if (args.isEmpty()) c.getString(id) else c.getString(id, *args)
+    }
 
-    val locale: Locale get() = AppLocale.locale(app)
+    val locale: Locale get() = cache().locale
 }

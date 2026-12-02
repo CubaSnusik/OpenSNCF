@@ -23,7 +23,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -36,10 +40,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.opensncf.app.render.TrainRenderer
 
-/** Переливающийся блик поверх заглушки. */
-fun Modifier.shimmer(): Modifier = composed {
+/** Одна анимация блика на всю карточку-заглушку (а не на каждый прямоугольник). */
+private class Shimmer(val progress: State<Float>, val base: Color, val highlight: Color)
+
+private val LocalShimmer = staticCompositionLocalOf<Shimmer?> { null }
+
+@Composable
+private fun rememberShimmer(): Shimmer {
     val transition = rememberInfiniteTransition(label = "shimmer")
-    val progress by transition.animateFloat(
+    val progress = transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(tween(1300, easing = LinearEasing), RepeatMode.Restart),
@@ -47,23 +56,33 @@ fun Modifier.shimmer(): Modifier = composed {
     )
     val base = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
     val highlight = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.17f)
-    drawBehind {
-        val w = size.width
-        val start = -w + 2 * w * progress
-        drawRect(base)
-        drawRect(
-            Brush.linearGradient(
-                colors = listOf(base, highlight, base),
-                start = Offset(start, 0f),
-                end = Offset(start + w * 0.8f, size.height),
-            ),
-        )
-    }
+    return remember(progress, base, highlight) { Shimmer(progress, base, highlight) }
+}
+
+/** Общий блик для всех заглушек внутри [content]. */
+@Composable
+fun ShimmerHost(content: @Composable () -> Unit) {
+    CompositionLocalProvider(LocalShimmer provides rememberShimmer(), content = content)
 }
 
 @Composable
 fun SkeletonBox(modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(6.dp)) {
-    Box(modifier.clip(shape).shimmer())
+    val s = LocalShimmer.current ?: rememberShimmer()
+    Box(
+        modifier.clip(shape).drawBehind {
+            // Прогресс читается только при рисовании: анимация не вызывает перекомпоновку
+            val w = size.width
+            val start = -w + 2 * w * s.progress.value
+            drawRect(s.base)
+            drawRect(
+                Brush.linearGradient(
+                    colors = listOf(s.base, s.highlight, s.base),
+                    start = Offset(start, 0f),
+                    end = Offset(start + w * 0.8f, size.height),
+                ),
+            )
+        },
+    )
 }
 
 @Composable
@@ -73,7 +92,7 @@ fun SkeletonLine(width: Dp, height: Dp = 14.dp) {
 
 /** Заглушка «Ближайшего поезда». */
 @Composable
-fun NextTrainSkeleton() {
+fun NextTrainSkeleton() = ShimmerHost {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         modifier = Modifier.fillMaxWidth(),
@@ -94,7 +113,7 @@ fun NextTrainSkeleton() {
 
 /** Заглушка карточки поезда в списке. */
 @Composable
-fun JourneyCardSkeleton() {
+fun JourneyCardSkeleton() = ShimmerHost {
     ElevatedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -116,7 +135,7 @@ fun JourneyCardSkeleton() {
 
 /** Заглушка строки списка вокзалов. */
 @Composable
-fun StationRowSkeleton() {
+fun StationRowSkeleton() = ShimmerHost {
     Row(Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         SkeletonBox(Modifier.size(24.dp), CircleShape)
         Spacer(Modifier.width(12.dp))

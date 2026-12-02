@@ -6,6 +6,8 @@ import com.opensncf.app.R
 import com.opensncf.app.widget.GeoScheduler
 import com.opensncf.app.widget.WidgetUpdater
 import java.time.LocalDateTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Общая логика «моего маршрута» для приложения и виджета. */
 object TrainRepository {
@@ -93,7 +95,8 @@ object TrainRepository {
             count = 8,
         )
 
-        fun save(list: List<Journey>) {
+        // Запись на диск, виджет и планирование — в фоне, чтобы не дёргать анимации
+        suspend fun save(list: List<Journey>) = withContext(Dispatchers.IO) {
             // Пока грузили, маршрут могли поменять: тогда результат не сохраняем
             if (homeRoute(prefs) == route) {
                 prefs.saveCache(routeKey(route), System.currentTimeMillis(), list)

@@ -6,8 +6,8 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -96,7 +96,8 @@ fun IssuesBanner(prefs: Prefs) {
     Column {
         for (issue in Issue.values()) {
             val visible = issue in active && issue.name !in dismissed
-            AnimatedVisibility(visible = visible, enter = expandVertically(), exit = shrinkVertically()) {
+            // Только прозрачность: анимация высоты пересчитывала бы раскладку всего экрана каждый кадр
+            AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
                 IssueCard(
                     context = context,
                     issue = issue,

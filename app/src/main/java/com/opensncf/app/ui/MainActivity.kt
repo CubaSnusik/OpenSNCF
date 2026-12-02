@@ -58,7 +58,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        WidgetUpdater.renderAll(this)
+        WidgetUpdater.renderAllAsync(this)
     }
 }
 
@@ -75,7 +75,7 @@ private fun App() {
             if (showSetup) {
                 Onboarding(prefs, onDone = {
                     onboarding = false
-                    WidgetUpdater.renderAll(context)
+                    WidgetUpdater.renderAllAsync(context)
                 })
             } else {
                 MainTabs(prefs, onRunSetup = {
@@ -109,11 +109,8 @@ private fun MainTabs(prefs: Prefs, onRunSetup: () -> Unit) {
             AnimatedContent(
                 modifier = Modifier.weight(1f),
                 targetState = tab,
-                transitionSpec = {
-                    val dir = if (targetState > initialState) 1 else -1
-                    (fadeIn(tween(220)) + slideInHorizontally(tween(260)) { it / 8 * dir }) togetherWith
-                        fadeOut(tween(150))
-                },
+                // Короткое затухание без сдвига: дешевле всего для слабых телефонов
+                transitionSpec = { fadeIn(tween(160)) togetherWith fadeOut(tween(100)) },
                 label = "tabs",
             ) { t ->
                 when (t) {

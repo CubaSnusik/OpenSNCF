@@ -4,8 +4,8 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -99,8 +99,8 @@ fun UpdateBanner() {
     val r = release
     AnimatedVisibility(
         visible = r != null && !dismissed,
-        enter = expandVertically(),
-        exit = shrinkVertically(),
+        enter = fadeIn(),
+        exit = fadeOut(),
     ) {
         if (r == null) return@AnimatedVisibility
         Card(

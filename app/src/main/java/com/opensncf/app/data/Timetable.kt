@@ -193,12 +193,15 @@ object Timetable {
         val feed = if (needRt) realtime() else null
         val plat = siri?.takeIf { now - it.fetchedAt < SIRI_USABLE_AGE }
 
-        val built = hits.asSequence()
-            .map { build(idx, it, feed, plat, now) }
-            .filter { it.departure >= fromMs }
-            .sortedBy { it.departure }
-            .toList()
-        return mergeCoupled(built).take(count)
+        // Сборка поездок (задержки, платформы, склейка) — не в главном потоке
+        return withContext(Dispatchers.Default) {
+            val built = hits.asSequence()
+                .map { build(idx, it, feed, plat, now) }
+                .filter { it.departure >= fromMs }
+                .sortedBy { it.departure }
+                .toList()
+            mergeCoupled(built).take(count)
+        }
     }
 
     /**

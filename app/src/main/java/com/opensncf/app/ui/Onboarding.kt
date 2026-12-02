@@ -195,7 +195,7 @@ private fun RouteStep(prefs: Prefs, onChanged: () -> Unit) {
     fun changed() {
         version++
         onChanged()
-        WidgetUpdater.renderAll(context)
+        WidgetUpdater.renderAllAsync(context)
     }
 
     fun locate() {
