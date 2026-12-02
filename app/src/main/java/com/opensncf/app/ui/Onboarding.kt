@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.SignalCellularAlt
 import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Widgets
@@ -310,9 +311,18 @@ private fun PermissionsStep(prefs: Prefs) {
         stringResource(R.string.battery_title),
         stringResource(R.string.ob_perm_battery_desc),
         done = perms.batteryUnrestricted,
-        actionLabel = stringResource(R.string.open),
         onAction = { Perms.openBattery(context) },
     )
+    if (Perms.isHuawei) {
+        PermissionRow(
+            Icons.Filled.PhoneAndroid,
+            stringResource(R.string.huawei_launch_title),
+            stringResource(R.string.huawei_launch_desc),
+            done = false,
+            actionLabel = stringResource(R.string.open),
+            onAction = { Perms.openHuaweiAppLaunch(context) },
+        )
+    }
     SwitchRow(
         Icons.Filled.SignalCellularAlt,
         stringResource(R.string.platforms_mobile_title),

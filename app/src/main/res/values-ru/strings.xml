@@ -92,6 +92,8 @@
     <string name="exact_desc">Разрешите «Будильники и напоминания», чтобы виджет переключался на следующий поезд ровно в момент отправления.</string>
     <string name="battery_title">Работа в фоне</string>
     <string name="battery_desc">Отключите для приложения оптимизацию батареи, чтобы виджет и авто-направление работали в фоне.</string>
+    <string name="huawei_launch_title">Запуск приложений (Huawei)</string>
+    <string name="huawei_launch_desc">Откройте «Запуск приложений» → OpenSNCF, выключите «Управлять автоматически», затем включите Автозапуск, Косвенный запуск и Работу в фоне.</string>
     <string name="schedule_data_title">Расписание</string>
     <string name="schedule_data_desc">Открытые данные SNCF (TGV INOUI, OUIGO, Intercités, TER) и задержки в реальном времени с transport.data.gouv.fr. Без регистрации. Обновляется само раз в 3 дня.</string>
     <string name="data_not_loaded">Ещё не загружено</string>

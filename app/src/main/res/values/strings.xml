@@ -101,6 +101,8 @@
     <string name="exact_desc">Allow “Alarms &amp; reminders” so the widget switches to the next train exactly at departure.</string>
     <string name="battery_title">Background work</string>
     <string name="battery_desc">Disable battery optimization for the app so the widget and auto direction keep working in the background.</string>
+    <string name="huawei_launch_title">App launch (Huawei)</string>
+    <string name="huawei_launch_desc">Open “App launch” → OpenSNCF, turn off “Manage automatically”, then enable Auto-launch, Secondary launch and Run in background.</string>
     <string name="schedule_data_title">Timetable data</string>
     <string name="schedule_data_desc">SNCF open data (TGV INOUI, OUIGO, Intercités, TER) and real-time delays from transport.data.gouv.fr. No sign-up. Updated automatically every 3 days.</string>
     <string name="data_not_loaded">Not loaded yet</string>

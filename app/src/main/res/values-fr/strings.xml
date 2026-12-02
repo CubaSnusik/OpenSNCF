@@ -92,6 +92,8 @@
     <string name="exact_desc">Autorisez « Alarmes et rappels » pour que le widget passe au train suivant exactement au départ.</string>
     <string name="battery_title">Fonctionnement en arrière-plan</string>
     <string name="battery_desc">Désactivez l\'optimisation de la batterie pour l\'application afin que le widget et le sens automatique fonctionnent en arrière-plan.</string>
+    <string name="huawei_launch_title">Lancement d\'applications (Huawei)</string>
+    <string name="huawei_launch_desc">Ouvrez « Lancement d\'applications » → OpenSNCF, désactivez « Gérer automatiquement », puis activez Lancement automatique, Lancement secondaire et Exécution en arrière-plan.</string>
     <string name="schedule_data_title">Données horaires</string>
     <string name="schedule_data_desc">Données ouvertes SNCF (TGV INOUI, OUIGO, Intercités, TER) et retards en temps réel de transport.data.gouv.fr. Sans inscription. Mise à jour automatique tous les 3 jours.</string>
     <string name="data_not_loaded">Pas encore chargé</string>

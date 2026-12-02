@@ -94,8 +94,48 @@ object Perms {
         }
     }
 
-    /** Экран «О приложении»: там на всех прошивках есть пункт «Батарея» → «Без ограничений». */
-    fun openBattery(context: Context) = openAppSettings(context)
+    /**
+     * Снять оптимизацию батареи: сразу системное окно «Разрешить работу в фоне?».
+     * Если окно недоступно — список оптимизации батареи, потом экран «О приложении».
+     */
+    fun openBattery(context: Context) {
+        val pkg = Uri.parse("package:${context.packageName}")
+        val candidates = listOf(
+            Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg),
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
+        )
+        if (!tryStart(context, candidates)) openAppSettings(context)
+    }
+
+    /** Huawei/Honor (EMUI): своя система «Запуск приложений», без неё фоновые задачи засыпают. */
+    val isHuawei: Boolean
+        get() = Build.MANUFACTURER.equals("HUAWEI", ignoreCase = true) || Build.MANUFACTURER.equals("HONOR", ignoreCase = true)
+
+    /**
+     * Открыть экран EMUI «Запуск приложений». На EMUI 12 он закрыт для сторонних приложений
+     * (разрешение signature|privileged), тогда открываем раздел «Батарея», где этот пункт есть.
+     */
+    fun openHuaweiAppLaunch(context: Context) {
+        val sm = "com.huawei.systemmanager"
+        val candidates = listOf(
+            "$sm.startupmgr.ui.StartupNormalAppListActivity",   // EMUI 9–12
+            "$sm.appcontrol.activity.StartupAppControlActivity", // EMUI 8
+            "$sm.optimize.process.ProtectActivity",              // старые EMUI
+        ).map { Intent().setComponent(ComponentName(sm, it)) } +
+            Intent(Intent.ACTION_POWER_USAGE_SUMMARY)            // хотя бы раздел «Батарея»
+        if (!tryStart(context, candidates)) openAppSettings(context)
+    }
+
+    /** Запустить первый экран из списка, который есть на этом телефоне. */
+    private fun tryStart(context: Context, intents: List<Intent>): Boolean {
+        for (intent in intents) {
+            val ok = runCatching {
+                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.isSuccess
+            if (ok) return true
+        }
+        return false
+    }
 
     fun openLocationSettings(context: Context) = start(context, Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
 
