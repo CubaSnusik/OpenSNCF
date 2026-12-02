@@ -3,6 +3,9 @@ package com.opensncf.app.data
 import android.content.Context
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.app.LocaleManager
+import android.os.Build
+import android.os.LocaleList
 import androidx.annotation.StringRes
 import java.util.Locale
 
@@ -18,11 +21,29 @@ object AppLocale {
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences("locale", Context.MODE_PRIVATE)
 
-    /** "" = как в системе, иначе код языка. */
-    fun get(context: Context): String = prefs(context).getString("lang", SYSTEM) ?: SYSTEM
+    /**
+     * "" = как в системе, иначе код языка.
+     * Android 13+: язык могли выбрать в системных настройках приложения — он главнее.
+     */
+    fun get(context: Context): String {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val lm = context.getSystemService(LocaleManager::class.java)
+            val sys = lm?.applicationLocales
+            if (sys != null) {
+                val lang = if (sys.isEmpty) SYSTEM else sys[0].language
+                return if (lang == SYSTEM || lang in SUPPORTED) lang else SYSTEM
+            }
+        }
+        return prefs(context).getString("lang", SYSTEM) ?: SYSTEM
+    }
 
     fun set(context: Context, tag: String) {
         prefs(context).edit().putString("lang", tag).commit()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            // Сохранить и в системе: тогда выбор виден в настройках телефона
+            context.getSystemService(LocaleManager::class.java)?.applicationLocales =
+                if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
+        }
         Txt.reset()
     }
 

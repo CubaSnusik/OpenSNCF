@@ -91,13 +91,12 @@ private fun App() {
 @Composable
 private fun MainTabs(prefs: Prefs, onRunSetup: () -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
-    var visits by rememberSaveable { mutableIntStateOf(0) }
 
     Scaffold(
         bottomBar = {
             NavigationBar {
                 NavItem(tab == 0, stringResource(R.string.tab_train), { Icon(Icons.Filled.Train, null) }) { tab = 0 }
-                NavItem(tab == 1, stringResource(R.string.tab_schedule), { Icon(Icons.Filled.Schedule, null) }) { tab = 1; visits++ }
+                NavItem(tab == 1, stringResource(R.string.tab_schedule), { Icon(Icons.Filled.Schedule, null) }) { tab = 1 }
                 NavItem(tab == 2, stringResource(R.string.tab_more), { Icon(Icons.Filled.MoreHoriz, null) }) { tab = 2 }
             }
         },
@@ -115,7 +114,7 @@ private fun MainTabs(prefs: Prefs, onRunSetup: () -> Unit) {
             ) { t ->
                 when (t) {
                     0 -> HomeScreen(prefs)
-                    1 -> ScheduleScreen(prefs, visits)
+                    1 -> ScheduleScreen(prefs)
                     else -> SettingsScreen(prefs, onRunSetup)
                 }
             }

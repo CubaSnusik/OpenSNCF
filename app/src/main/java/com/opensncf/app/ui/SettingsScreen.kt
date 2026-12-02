@@ -78,6 +78,7 @@ fun SettingsScreen(prefs: Prefs, onRunSetup: () -> Unit) {
     fun setAutoGeo(on: Boolean) {
         autoGeo = on
         prefs.autoGeo = on
+        UiSignals.prefsChanged()
         GeoScheduler.apply(context)
         if (on && !perms.location) {
             fgPermission.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
@@ -169,7 +170,7 @@ fun SettingsScreen(prefs: Prefs, onRunSetup: () -> Unit) {
             )
             PermissionRow(
                 Icons.Filled.BatteryChargingFull,
-                stringResource(R.string.battery_title),
+                stringResource(R.string.battery_row_title),
                 stringResource(R.string.battery_desc),
                 done = perms.batteryUnrestricted,
                 onAction = { Perms.openBattery(context) },

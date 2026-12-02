@@ -90,8 +90,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 // Коды UIC из расписания SNCF
-val EXAMPLE_FROM = Station("87212118", "Vendenheim")
-val EXAMPLE_TO = Station("87212027", "Strasbourg")
+val EXAMPLE_FROM = Station("87212118", "Vendenheim", lat = 48.665922, lon = 7.717777)
+val EXAMPLE_TO = Station("87212027", "Strasbourg", lat = 48.58511, lon = 7.733882)
 
 /** Данные моложе этого не перезагружаем при входе на вкладку. */
 private const val FRESH_MS = 2 * 60_000L
@@ -131,6 +131,7 @@ fun HomeScreen(prefs: Prefs) {
                     LocateResult.NoPermission -> context.getString(R.string.locate_no_permission)
                     LocateResult.NoLocation -> context.getString(R.string.locate_no_location)
                     LocateResult.FarFromMyPlaces -> context.getString(R.string.locate_far)
+                    is LocateResult.TooFar -> context.getString(R.string.locate_too_far, r.nearest.name, Fmt.distance(r.meters))
                 }
             }
             if (r is LocateResult.Changed) changed()

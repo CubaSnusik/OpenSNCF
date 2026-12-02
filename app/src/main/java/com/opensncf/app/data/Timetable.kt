@@ -30,6 +30,7 @@ object Timetable {
     private const val SIRI_USABLE_AGE = 30 * 60_000L // старше — платформы могли смениться, не показываем
     private const val SIRI_WINDOW = 60 * 60_000L // платформы нужны для поездов в ближайший час
     private const val RT_USABLE_AGE = 10 * 60_000L // старая лента задержек при ошибке сети не годится
+    private const val LATE_WINDOW = 3 * 3_600_000L // поезд с задержкой до 3 часов остаётся в списке
 
     private const val INDEX_MAX_AGE = 3 * 24 * 3_600_000L
     private const val RETRY_DOWNLOAD_AFTER = 30 * 60_000L
@@ -164,7 +165,7 @@ object Timetable {
             }
             hits.sortedWith(compareBy({ it.second }, { idx.stationName[it.first].length }))
                 .take(25)
-                .map { Station(idx.stationCode[it.first], idx.stationName[it.first]) }
+                .map { idx.station(it.first) }
         }
     }
 
@@ -184,19 +185,22 @@ object Timetable {
         val b = idx.stationOf(toId) ?: throw ApiException(Txt.s(R.string.err_to_missing))
         val fromMs = at.atZone(Fmt.PARIS).toInstant().toEpochMilli()
 
-        // Берём с запасом на час назад: опаздывающий поезд мог ещё не уехать.
+        // Берём с запасом на 3 часа назад: поезд с большой задержкой мог ещё не уехать
         val hits = withContext(Dispatchers.Default) {
-            idx.direct(a, b, fromMs - 3_600_000L, fromMs + 36 * 3_600_000L)
+            idx.direct(a, b, fromMs - LATE_WINDOW, fromMs + 36 * 3_600_000L)
         }
         val now = System.currentTimeMillis()
-        val needRt = hits.any { it.dep in (now - 3_600_000L)..(now + RT_WINDOW) }
+        // Задержки нужны и когда в ближайшие часы поездов по расписанию нет: могут быть дополнительные
+        val needRt = hits.any { it.dep in (now - LATE_WINDOW)..(now + RT_WINDOW) } ||
+            fromMs in (now - LATE_WINDOW)..(now + RT_WINDOW)
         val feed = if (needRt) realtime() else null
         val plat = siri?.takeIf { now - it.fetchedAt < SIRI_USABLE_AGE }
 
         // Сборка поездок (задержки, платформы, склейка) — не в главном потоке
         return withContext(Dispatchers.Default) {
-            val built = hits.asSequence()
-                .map { build(idx, it, feed, plat, now) }
+            val scheduled = hits.asSequence().map { build(idx, it, feed, plat, now) }
+            val extra = feed?.let { extraTrains(idx, it, a, b) }.orEmpty()
+            val built = (scheduled + extra)
                 .filter { it.departure >= fromMs }
                 .sortedBy { it.departure }
                 .toList()
@@ -209,7 +213,9 @@ object Timetable {
      * но под разными номерами. Показываем их одной строкой: «TGV INOUI 9572/9574».
      */
     private fun mergeCoupled(list: List<Journey>): List<Journey> =
-        list.groupBy { it.departure to it.arrival }.values.map { group ->
+        // Автобус замены («Car TER») с тем же временем — отдельная карточка, иначе не видно,
+        // что поезд отменён и вместо него едет автобус
+        list.groupBy { Triple(it.departure, it.arrival, isCoach(it.mainLeg.mode)) }.values.map { group ->
             if (group.size == 1) return@map group[0]
             val first = group.firstOrNull { !it.cancelled } ?: group[0]
             // «TGV INOUI 2356/ICE 9576»: тип пишем у второго номера, только если он другой
@@ -224,6 +230,56 @@ object Timetable {
             )
             first.copy(legs = listOf(leg), status = if (group.all { it.cancelled }) "NO_SERVICE" else first.status)
         }
+
+    /**
+     * Поезда, которых нет в расписании GTFS, но есть в данных реального времени
+     * (дополнительные рейсы, замены): если проходят через a, потом через b.
+     */
+    private fun extraTrains(idx: GtfsIndex, feed: RtFeed, a: Int, b: Int): List<Journey> {
+        val codeA = idx.stationCode[a]
+        val codeB = idx.stationCode[b]
+        val known = idx.tripIdSet
+        val out = ArrayList<Journey>()
+        for ((tripId, list) in feed.trips) {
+            if (tripId in known) continue
+            for (t in list) {
+                if (t.canceled) continue
+                val sa = t.stops[codeA] ?: continue
+                val sb = t.stops[codeB] ?: continue
+                if (sa.skipped || sb.skipped) continue
+                val dep = (sa.depTime ?: sa.arrTime ?: continue) * 1000
+                val arr = (sb.arrTime ?: sb.depTime ?: continue) * 1000
+                if (arr <= dep) continue // едет в обратную сторону
+                val mode = displayMode(sa.mode.ifEmpty { sb.mode })
+                val leg = Leg(
+                    mode = mode,
+                    network = "",
+                    number = Regex("OCESN(\\d+)").find(tripId)?.groupValues?.get(1).orEmpty(),
+                    direction = "",
+                    from = idx.stationName[a],
+                    to = idx.stationName[b],
+                    departure = dep,
+                    arrival = arr,
+                    baseDeparture = dep,
+                    baseArrival = arr,
+                )
+                out.add(Journey(listOf(leg), transfers = 0, status = "", live = true))
+            }
+        }
+        return out
+    }
+
+    /** Плановые (отправление, прибытие) прямых поездов from → to — без сети, только по индексу. */
+    suspend fun scheduledTimes(context: Context, fromId: String, toId: String, fromMs: Long, toMs: Long): List<Pair<Long, Long>> {
+        val idx = index(context)
+        val a = idx.stationOf(fromId) ?: return emptyList()
+        val b = idx.stationOf(toId) ?: return emptyList()
+        return withContext(Dispatchers.Default) {
+            idx.direct(a, b, fromMs, toMs).map { h -> h.dep to idx.dayBase(h.day) + idx.evArr[h.evB] * 1000L }
+        }
+    }
+
+    private fun isCoach(mode: String) = mode.uppercase().let { it.startsWith("CAR") || "AUTOCAR" in it || "BUS" in it }
 
     private val YMD: DateTimeFormatter = DateTimeFormatter.BASIC_ISO_DATE
 
@@ -281,7 +337,7 @@ object Timetable {
             arrPlatform = arrPlatform,
         )
         // «Проверено вживую»: лента задержек есть и поезд попадает в окно, для которого она загружается
-        val live = feed != null && schedDep in (now - 3_600_000L)..(now + RT_WINDOW)
+        val live = feed != null && schedDep in (now - LATE_WINDOW)..(now + RT_WINDOW)
         return Journey(listOf(leg), transfers = 0, status = if (cancelled) "NO_SERVICE" else "", live = live)
     }
 

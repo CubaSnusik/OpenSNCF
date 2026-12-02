@@ -31,6 +31,10 @@ object GeoScheduler {
     /** Проверки ставим для поездов, отправляющихся в ближайшие полтора часа. */
     private const val PLAN_AHEAD_MS = 90 * 60_000L
     private const val AFTER_ARRIVAL_MS = 2 * 60_000L
+    /** Сколько поездов вперёд получают проверку (меньше запросов GPS). */
+    private const val MAX_PLANNED = 2
+    /** Не проверять место чаще, чем раз в столько (поезда идут плотно, а место за минуты не меняется). */
+    const val MIN_INTERVAL_MS = 8 * 60_000L
 
     fun apply(context: Context) {
         val wm = WorkManager.getInstance(context)
@@ -57,6 +61,8 @@ object GeoScheduler {
         val now = System.currentTimeMillis()
         journeys
             .filter { !it.cancelled && it.arrival + AFTER_ARRIVAL_MS > now && it.departure < now + PLAN_AHEAD_MS }
+            .sortedBy { it.departure }
+            .take(MAX_PLANNED) // после следующих поездов проверки переставятся при обновлении
             .forEach { j ->
                 val at = j.arrival + AFTER_ARRIVAL_MS
                 wm.enqueueUniqueWork(
@@ -88,6 +94,12 @@ class GeoWorker(context: Context, params: WorkerParameters) : CoroutineWorker(co
         if (!afterArrival && catching { TrainRepository.inTripEitherWay(ctx) }.getOrDefault(true)) {
             return Result.success()
         }
+
+        // Запасная проверка: если место недавно уже проверяли, GPS лишний раз не включаем
+        // (проверку после прибытия не пропускаем — она главная)
+        val now = System.currentTimeMillis()
+        if (!afterArrival && now - prefs.lastGeoCheckAt < GeoScheduler.MIN_INTERVAL_MS) return Result.success()
+        prefs.lastGeoCheckAt = now
 
         val res = catching { TrainRepository.locateAndApply(ctx, explicit = false) }.getOrNull()
         if (res is TrainRepository.LocateResult.Changed) {

@@ -4,15 +4,29 @@ import com.opensncf.app.R
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Вокзал / остановка (stop_area в терминах Navitia). */
-data class Station(val id: String, val name: String, val label: String = name) {
+/**
+ * Вокзал. Координаты хранятся вместе с маршрутом, чтобы фоновой проверке места
+ * не приходилось читать индекс расписания (15 МБ). 0/0 — неизвестны (старые сохранения).
+ */
+data class Station(
+    val id: String,
+    val name: String,
+    val label: String = name,
+    val lat: Double = 0.0,
+    val lon: Double = 0.0,
+) {
+    val hasCoords: Boolean get() = lat != 0.0 || lon != 0.0
+
     fun toJson(): JSONObject = JSONObject().put("id", id).put("name", name).put("label", label)
+        .put("lat", lat).put("lon", lon)
 
     companion object {
         fun fromJson(o: JSONObject) = Station(
             id = o.getString("id"),
             name = o.getString("name"),
             label = o.optString("label").ifBlank { o.getString("name") },
+            lat = o.optDouble("lat", 0.0),
+            lon = o.optDouble("lon", 0.0),
         )
     }
 }

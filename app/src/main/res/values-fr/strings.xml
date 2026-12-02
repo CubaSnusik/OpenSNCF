@@ -189,4 +189,8 @@
     <string name="start">Commencer</string>
     <string name="skip">Passer</string>
     <string name="step_of">Étape %1$d sur %2$d</string>
-</resources>
+    <string name="locate_too_far">La gare la plus proche, %1$s, est à %2$s. Le trajet n\'a pas été modifié.</string>
+    <string name="issue_approx_title">Position approximative uniquement</string>
+    <string name="issue_approx_text">Avec une position approximative, l\'application peut choisir la mauvaise gare en ville. Autorisez la position précise.</string>
+    <string name="widget_added">Widget ajouté</string>
+    <string name="battery_row_title">Sans restriction de batterie</string></resources>

@@ -49,6 +49,8 @@ import com.opensncf.app.data.Fmt
 import com.opensncf.app.data.Journey
 import com.opensncf.app.data.Prefs
 import com.opensncf.app.data.Timetable
+import com.opensncf.app.data.Station
+import androidx.compose.runtime.SideEffect
 import com.opensncf.app.data.TrainRepository
 import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.CancellationException
@@ -58,20 +60,40 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
+/**
+ * Поиск на вкладке «Расписание» живёт, пока жив процесс: при переключении вкладок
+ * вокзалы, время и результаты не теряются.
+ */
+private object ScheduleMemory {
+    var from: Station? = null
+    var to: Station? = null
+    var at: LocalDateTime? = null
+    var results: List<Journey> = emptyList()
+    var searched = false
+}
+
 /** Просто расписание: любые два вокзала, любая дата и время. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ScheduleScreen(prefs: Prefs, settingsVersion: Int) {
+fun ScheduleScreen(prefs: Prefs) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var from by remember(settingsVersion) { mutableStateOf(prefs.from) }
-    var to by remember(settingsVersion) { mutableStateOf(prefs.to) }
-    var at by remember { mutableStateOf<LocalDateTime?>(null) } // null = «сейчас»
-    var results by remember { mutableStateOf<List<Journey>>(emptyList()) }
+    // Первый заход — домашний маршрут; дальше то, что пользователь выбрал сам
+    var from by remember { mutableStateOf(ScheduleMemory.from ?: prefs.from) }
+    var to by remember { mutableStateOf(ScheduleMemory.to ?: prefs.to) }
+    var at by remember { mutableStateOf(ScheduleMemory.at) } // null = «сейчас»
+    var results by remember { mutableStateOf(ScheduleMemory.results) }
     var loading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    var searched by remember { mutableStateOf(false) }
+    var searched by remember { mutableStateOf(ScheduleMemory.searched) }
+    SideEffect {
+        ScheduleMemory.from = from
+        ScheduleMemory.to = to
+        ScheduleMemory.at = at
+        ScheduleMemory.results = results
+        ScheduleMemory.searched = searched
+    }
     var picker by remember { mutableStateOf<Int?>(null) } // 0 — откуда, 1 — куда
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val status by Timetable.status.collectAsState()
@@ -123,8 +145,9 @@ fun ScheduleScreen(prefs: Prefs, settingsVersion: Int) {
         }
     }
 
-    LaunchedEffect(settingsVersion) {
-        if (from != null && to != null) search(false)
+    // Ищем сами только при первом заходе; вернулись на вкладку — показываем прежний результат
+    LaunchedEffect(Unit) {
+        if (!searched && from != null && to != null) search(false)
     }
 
     LazyColumn(

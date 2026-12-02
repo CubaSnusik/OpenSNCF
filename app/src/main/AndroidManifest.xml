@@ -19,6 +19,7 @@
 
     <application
         android:name=".OpenSncfApp"
+        android:localeConfig="@xml/locales_config"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
@@ -40,7 +41,6 @@
             android:name=".widget.LocateActivity"
             android:excludeFromRecents="true"
             android:exported="false"
-            android:noHistory="true"
             android:taskAffinity=""
             android:theme="@style/Theme.OpenSNCF.Transparent" />
 

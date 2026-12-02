@@ -47,6 +47,8 @@ import kotlinx.coroutines.withContext
 /** Состояние разрешений и системных настроек, от которых зависит работа приложения. */
 data class PermState(
     val location: Boolean,
+    /** Выдана точная геолокация (а не только приблизительная). */
+    val precise: Boolean,
     val bgLocation: Boolean,
     val locationOn: Boolean,
     val exactAlarms: Boolean,
@@ -57,6 +59,8 @@ data class PermState(
 object Perms {
     fun read(context: Context) = PermState(
         location = Locator.hasPermission(context),
+        precise = context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED,
         bgLocation = Locator.hasBackground(context),
         locationOn = locationOn(context),
         exactAlarms = exactAlarms(context),
@@ -149,6 +153,12 @@ object Perms {
         if (!mgr.isRequestPinAppWidgetSupported) return false
         return mgr.requestPinAppWidget(ComponentName(context, TrainWidgetProvider::class.java), null, null)
     }
+}
+
+/** Сигнал «настройки поменялись» (например, авто-направление): плашки перерисовываются сразу. */
+object UiSignals {
+    val prefsVersion = androidx.compose.runtime.mutableIntStateOf(0)
+    fun prefsChanged() { prefsVersion.intValue++ }
 }
 
 /** Последнее известное состояние: новый экран показывает его сразу, без опроса системы. */

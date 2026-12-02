@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.opensncf.app.R
 import com.opensncf.app.data.AppLocale
+import com.opensncf.app.data.Fmt
 import com.opensncf.app.data.Locator
 import com.opensncf.app.data.Prefs
 import com.opensncf.app.data.TrainRepository
@@ -208,6 +209,7 @@ private fun RouteStep(prefs: Prefs, onChanged: () -> Unit) {
                 LocateResult.NoPermission -> context.getString(R.string.locate_no_permission)
                 LocateResult.NoLocation -> context.getString(R.string.locate_no_location)
                 LocateResult.FarFromMyPlaces -> context.getString(R.string.locate_far)
+                is LocateResult.TooFar -> context.getString(R.string.locate_too_far, r.nearest.name, Fmt.distance(r.meters))
             }
             changed()
         }
@@ -282,6 +284,7 @@ private fun PermissionsStep(prefs: Prefs) {
         onChange = { on ->
             autoGeo = on
             prefs.autoGeo = on
+            UiSignals.prefsChanged()
             GeoScheduler.apply(context)
             if (on && !perms.location) askLocation()
         },
@@ -308,7 +311,7 @@ private fun PermissionsStep(prefs: Prefs) {
     )
     PermissionRow(
         Icons.Filled.BatteryChargingFull,
-        stringResource(R.string.battery_title),
+        stringResource(R.string.battery_row_title),
         stringResource(R.string.ob_perm_battery_desc),
         done = perms.batteryUnrestricted,
         onAction = { Perms.openBattery(context) },
@@ -344,7 +347,7 @@ private fun WidgetStep() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.CheckCircle, null, tint = StatusOkColor)
             Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.granted), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.widget_added), style = MaterialTheme.typography.titleMedium)
         }
     } else {
         FilledTonalButton(onClick = { Perms.requestPinWidget(context) }) {

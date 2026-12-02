@@ -54,10 +54,18 @@ class Prefs(context: Context) {
 
     var lastError: String?
         get() = sp.getString("last_error", null)
-        set(v) = sp.edit().putString("last_error", v).apply()
+        set(v) = sp.edit().putString("last_error", v).putLong("last_error_at", System.currentTimeMillis()).apply()
+
+    /** Ошибка, только если она свежая: через несколько часов «Нет соединения» уже неправда. */
+    val recentError: String?
+        get() = lastError?.takeIf { System.currentTimeMillis() - sp.getLong("last_error_at", 0L) < 30 * 60_000L }
 
     val isConfigured: Boolean
         get() = from != null && to != null
+
+    /** Обновить вокзал (например, дописать координаты), не трогая список недавних. */
+    fun setFromSilently(s: Station) = writeStation("home_from", s)
+    fun setToSilently(s: Station) = writeStation("home_to", s)
 
     fun swap() {
         val a = from
@@ -87,6 +95,28 @@ class Prefs(context: Context) {
             fetchedAt = o.getLong("at"),
             journeys = (0 until arr.length()).map { Journey.fromJson(arr.getJSONObject(it)) },
         )
+    }.getOrNull()
+
+    /** Когда в последний раз проверяли место по GPS в фоне (чтобы не дёргать GPS слишком часто). */
+    var lastGeoCheckAt: Long
+        get() = sp.getLong("last_geo_check", 0L)
+        set(v) = sp.edit().putLong("last_geo_check", v).apply()
+
+    /**
+     * Плановые поезда обратного направления (отправление, прибытие) — для проверки «в пути»
+     * без чтения индекса расписания в фоне.
+     */
+    fun saveReverse(routeKey: String, trips: List<Pair<Long, Long>>) {
+        val arr = JSONArray()
+        for ((d, a) in trips) arr.put(JSONArray().put(d).put(a))
+        sp.edit().putString("reverse", JSONObject().put("route", routeKey).put("t", arr).toString()).apply()
+    }
+
+    fun readReverse(routeKey: String): List<Pair<Long, Long>>? = runCatching {
+        val o = JSONObject(sp.getString("reverse", null) ?: return null)
+        if (o.getString("route") != routeKey) return null
+        val arr = o.getJSONArray("t")
+        (0 until arr.length()).map { arr.getJSONArray(it).let { p -> p.getLong(0) to p.getLong(1) } }
     }.getOrNull()
 
     fun clearCache() {

@@ -153,7 +153,7 @@ object WidgetUpdater {
                 v.setViewVisibility(R.id.tv_platform, View.GONE)
                 v.setViewVisibility(R.id.ch_until, View.GONE)
                 val text = when {
-                    prefs.lastError != null -> prefs.lastError!!
+                    prefs.recentError != null -> prefs.recentError!!
                     cache == null -> Txt.s(R.string.w_loading)
                     pick.cancelledBefore.isNotEmpty() -> Txt.s(R.string.w_all_cancelled)
                     else -> Txt.s(R.string.w_no_trains)

@@ -4,8 +4,8 @@ import java.io.BufferedReader
 import java.io.Reader
 import java.time.OffsetDateTime
 
-/** Платформа из SIRI для конкретного рейса на станции. */
-class PlatformInfo(val ref: String, val platform: String)
+/** Платформа из SIRI для конкретного рейса на станции. [numbers] — номера поезда (TrainNumberRef). */
+class PlatformInfo(val numbers: Set<String>, val platform: String)
 
 /**
  * Платформы из ленты SNCF SIRI Lite «estimated-timetable».
@@ -22,17 +22,21 @@ class SiriPlatforms(
     fun departure(uic: String, aimedMs: Long, number: String): String? = pick(dep["$uic|${aimedMs / 60_000}"], number)
     fun arrival(uic: String, aimedMs: Long, number: String): String? = pick(arr["$uic|${aimedMs / 60_000}"], number)
 
+    /**
+     * Точное совпадение номера поезда. Если номер не совпал — платформы нет
+     * (лучше не показать, чем показать платформу соседнего поезда).
+     */
     private fun pick(list: List<PlatformInfo>?, number: String): String? {
         if (list.isNullOrEmpty()) return null
-        if (number.isNotEmpty()) list.firstOrNull { it.ref.contains("::$number") }?.let { return it.platform }
-        return list.singleOrNull()?.platform
+        if (number.isEmpty()) return list.singleOrNull()?.platform
+        return list.firstOrNull { number in it.numbers }?.platform
     }
 }
 
 /** Потоковый разбор XML (без загрузки всех ~14 МБ в память). */
 object SiriParser {
     private val VALUE_TAGS = setOf(
-        "DatedVehicleJourneyRef", "StopPointRef", "AimedDepartureTime", "AimedArrivalTime",
+        "TrainNumberRef", "StopPointRef", "AimedDepartureTime", "AimedArrivalTime",
         "ArrivalPlatformName", "DeparturePlatformName",
     )
 
@@ -41,7 +45,7 @@ object SiriParser {
         val dep = HashMap<String, MutableList<PlatformInfo>>()
         val arr = HashMap<String, MutableList<PlatformInfo>>()
 
-        var ref = ""
+        var numbers = HashSet<String>()
         var inCall = false
         var stop = ""
         var aimedDep: Long? = null
@@ -66,10 +70,10 @@ object SiriParser {
             if (closing) {
                 if (tag == "EstimatedCall" || tag == "RecordedCall") {
                     if (platDep.isNotEmpty() && aimedDep != null) {
-                        dep.getOrPut("$stop|${aimedDep / 60_000}") { ArrayList(1) }.add(PlatformInfo(ref, platDep))
+                        dep.getOrPut("$stop|${aimedDep / 60_000}") { ArrayList(1) }.add(PlatformInfo(numbers, platDep))
                     }
                     if (platArr.isNotEmpty() && aimedArr != null) {
-                        arr.getOrPut("$stop|${aimedArr / 60_000}") { ArrayList(1) }.add(PlatformInfo(ref, platArr))
+                        arr.getOrPut("$stop|${aimedArr / 60_000}") { ArrayList(1) }.add(PlatformInfo(numbers, platArr))
                     }
                     inCall = false
                 }
@@ -79,7 +83,7 @@ object SiriParser {
             if (raw.endsWith("/") || raw.startsWith("?") || raw.startsWith("!")) { c = r.read(); continue }
 
             when (tag) {
-                "EstimatedVehicleJourney" -> ref = ""
+                "EstimatedVehicleJourney" -> numbers = HashSet() // новый набор: старые записи ссылаются на свой
                 "EstimatedCall", "RecordedCall" -> {
                     inCall = true; stop = ""; aimedDep = null; aimedArr = null; platDep = ""; platArr = ""
                 }
@@ -90,7 +94,7 @@ object SiriParser {
                 while (c != -1 && c != '<'.code) { text.append(c.toChar()); c = r.read() }
                 val v = unescape(text.toString().trim())
                 when (tag) {
-                    "DatedVehicleJourneyRef" -> if (!inCall) ref = v
+                    "TrainNumberRef" -> if (!inCall && v.isNotEmpty()) numbers.add(v)
                     "StopPointRef" -> if (inCall) stop = GtfsIndex.codeOf(v)
                     "AimedDepartureTime" -> if (inCall) aimedDep = parseTime(v)
                     "AimedArrivalTime" -> if (inCall) aimedArr = parseTime(v)

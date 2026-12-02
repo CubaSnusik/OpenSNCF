@@ -42,6 +42,7 @@ import com.opensncf.app.data.Prefs
 private enum class Issue(val title: Int, val text: Int) {
     NO_LOCATION(R.string.issue_location_title, R.string.issue_location_text),
     NO_BG_LOCATION(R.string.issue_bg_title, R.string.issue_bg_text),
+    APPROX_LOCATION(R.string.issue_approx_title, R.string.issue_approx_text),
     LOCATION_OFF(R.string.issue_gps_off_title, R.string.issue_gps_off_text),
     EXACT_ALARMS(R.string.issue_exact_title, R.string.issue_exact_text),
     BATTERY(R.string.issue_battery_title, R.string.issue_battery_text),
@@ -54,6 +55,7 @@ private fun activeIssues(p: PermState, prefs: Prefs): List<Issue> = buildList {
             !p.location -> add(Issue.NO_LOCATION)
             !p.bgLocation -> add(Issue.NO_BG_LOCATION)
             !p.locationOn -> add(Issue.LOCATION_OFF)
+            !p.precise -> add(Issue.APPROX_LOCATION)
         }
     }
     if (p.hasWidgets && !p.exactAlarms) add(Issue.EXACT_ALARMS)
@@ -68,6 +70,7 @@ private fun activeIssues(p: PermState, prefs: Prefs): List<Issue> = buildList {
 fun IssuesBanner(prefs: Prefs) {
     val context = LocalContext.current
     val perms = rememberPermState()
+    UiSignals.prefsVersion.intValue // подписка: переключили авто-направление — пересчитать плашки
     var dismissed by remember { mutableStateOf(prefs.dismissedIssues) }
 
     val active = activeIssues(perms, prefs)
@@ -89,6 +92,8 @@ fun IssuesBanner(prefs: Prefs) {
             bg.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION)
         } else Unit
         Issue.LOCATION_OFF -> Perms.openLocationSettings(context)
+        // Повторный запрос точной: Android 12+ покажет окно «Изменить на точное местоположение»
+        Issue.APPROX_LOCATION -> fg.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         Issue.EXACT_ALARMS -> Perms.openExactAlarms(context)
         Issue.BATTERY -> Perms.openBattery(context)
     }

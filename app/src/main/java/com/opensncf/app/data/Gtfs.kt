@@ -52,7 +52,16 @@ class GtfsIndex(
 
     fun stationOf(code: String): Int? = codeToStation[code]
 
+    /** Все рейсы расписания (чтобы найти в реальном времени дополнительные поезда). */
+    val tripIdSet: Set<String> by lazy { tripId.toHashSet() }
+
     fun hasCoords(i: Int) = stationLat[i] != 0f || stationLon[i] != 0f
+
+    /** Вокзал с координатами (для сохранения в маршрут). */
+    fun station(i: Int) = Station(
+        stationCode[i], stationName[i],
+        lat = stationLat[i].toDouble(), lon = stationLon[i].toDouble(),
+    )
 
     /** Расстояние от точки до станции, метры. */
     fun distanceTo(i: Int, lat: Double, lon: Double): Double =

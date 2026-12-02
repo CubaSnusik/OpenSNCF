@@ -62,15 +62,16 @@ object TrainRepository {
     suspend fun inTripEitherWay(context: Context): Boolean {
         val now = System.currentTimeMillis()
         if (inTrip(context, now)) return true
-        val route = homeRoute(Prefs(context)) ?: return false
-        val idx = Timetable.index(context)
-        val back = idx.stationOf(route.second.id) ?: return false
-        val forth = idx.stationOf(route.first.id) ?: return false
-        return idx.direct(back, forth, now - 3 * 3_600_000L, now + 60_000L).any { h ->
-            val arr = idx.dayBase(h.day) + idx.evArr[h.evB] * 1000L
-            now < arr + 5 * 60_000L
-        }
+        val prefs = Prefs(context)
+        val route = homeRoute(prefs) ?: return false
+        // Обратное расписание сохраняется при каждом обновлении — индекс (15 МБ) в фоне не читаем
+        val back = prefs.readReverse(routeKey(route))
+            ?: Timetable.scheduledTimes(context, route.second.id, route.first.id, now - REVERSE_BACK, now + REVERSE_AHEAD)
+        return back.any { (dep, arr) -> now >= dep - 60_000L && now < arr + 5 * 60_000L }
     }
+
+    private const val REVERSE_BACK = 3 * 3_600_000L
+    private const val REVERSE_AHEAD = 24 * 3_600_000L
 
     /**
      * Загрузить свежее расписание, сохранить в кэш и перерисовать виджеты.
@@ -111,6 +112,13 @@ object TrainRepository {
         save(list)
         onFirst?.invoke(list)
 
+        // Обратное направление (плановое, без сети) — для проверки «в пути» в фоне
+        if (prefs.autoGeo) {
+            val now = System.currentTimeMillis()
+            val back = Timetable.scheduledTimes(context, route.second.id, route.first.id, now - REVERSE_BACK, now + REVERSE_AHEAD)
+            withContext(Dispatchers.IO) { prefs.saveReverse(routeKey(route), back) }
+        }
+
         if (Timetable.platformsWanted(list) && (forcePlatforms || platformsAutoAllowed(context))) {
             if (Timetable.fetchPlatforms()) {
                 list = query()
@@ -135,14 +143,19 @@ object TrainRepository {
         object NoPermission : LocateResult()
         object NoLocation : LocateResult()
         object FarFromMyPlaces : LocateResult()
+        /** Ближайший вокзал слишком далеко — маршрут не меняем. */
+        data class TooFar(val nearest: Station, val meters: Double) : LocateResult()
     }
+
+    /** «Я здесь» дальше этого от любого вокзала — скорее всего, человек не у вокзала. */
+    private const val EXPLICIT_MAX_M = 20_000.0
 
     /** Ближайший вокзал по GPS (для диалога выбора). */
     suspend fun nearestStation(context: Context): Pair<Station, Double>? {
         val loc = Locator.current(context) ?: return null
         val idx = Timetable.index(context)
         val (i, d) = idx.nearest(loc.latitude, loc.longitude) ?: return null
-        return Station(idx.stationCode[i], idx.stationName[i]) to d
+        return idx.station(i) to d
     }
 
     /**
@@ -157,21 +170,35 @@ object TrainRepository {
     suspend fun locateAndApply(context: Context, explicit: Boolean): LocateResult {
         if (!Locator.hasPermission(context)) return LocateResult.NoPermission
         val loc = Locator.current(context) ?: return LocateResult.NoLocation
-        val idx = Timetable.index(context)
         val prefs = Prefs(context)
 
         val routeStations = listOfNotNull(prefs.from, prefs.to)
         val mine = (if (explicit) routeStations + prefs.recents else routeStations).distinctBy { it.id }
+
+        // Координаты берём из сохранённых вокзалов; индекс (15 МБ) читаем, только если их нет
+        // (старые сохранения) или нужен поиск ближайшего любого вокзала (кнопка «Я здесь»)
+        val needIndex = explicit || mine.any { !it.hasCoords }
+        val idx = if (needIndex) Timetable.index(context) else null
         val nearMine = mine.mapNotNull { s ->
-            idx.stationOf(s.id)?.takeIf { idx.hasCoords(it) }?.let { i -> s to idx.distanceTo(i, loc.latitude, loc.longitude) }
+            if (s.hasCoords) s to GtfsIndex.haversine(loc.latitude, loc.longitude, s.lat, s.lon)
+            else idx?.stationOf(s.id)?.takeIf { idx.hasCoords(it) }?.let { i -> s to idx.distanceTo(i, loc.latitude, loc.longitude) }
         }.minByOrNull { it.second }
 
         val chosen: Station = when {
             nearMine != null && nearMine.second <= MY_PLACE_RADIUS_M -> nearMine.first
-            explicit -> idx.nearest(loc.latitude, loc.longitude)
-                ?.let { (i, _) -> Station(idx.stationCode[i], idx.stationName[i]) }
-                ?: return LocateResult.NoLocation
+            explicit -> {
+                val ix = idx ?: return LocateResult.NoLocation
+                val (i, d) = ix.nearest(loc.latitude, loc.longitude) ?: return LocateResult.NoLocation
+                if (d > EXPLICIT_MAX_M) return LocateResult.TooFar(ix.station(i), d)
+                ix.station(i)
+            }
             else -> return LocateResult.FarFromMyPlaces
+        }
+
+        // Миграция: вокзалы из старых сохранений получают координаты, дальше индекс не нужен
+        if (idx != null) {
+            prefs.from?.takeIf { !it.hasCoords }?.let { s -> idx.stationOf(s.id)?.let { prefs.setFromSilently(idx.station(it)) } }
+            prefs.to?.takeIf { !it.hasCoords }?.let { s -> idx.stationOf(s.id)?.let { prefs.setToSilently(idx.station(it)) } }
         }
 
         val from = prefs.from

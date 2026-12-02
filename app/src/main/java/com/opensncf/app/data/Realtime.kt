@@ -5,6 +5,8 @@ import java.io.IOException
 /** Обновление по одной станции из ленты GTFS-RT. Времена — секунды UNIX. */
 class RtStop(
     val code: String,
+    /** Тип поезда из ID остановки («Train TER», «TGV INOUI»…) — для поездов, которых нет в расписании. */
+    val mode: String,
     val arrDelay: Int?,
     val arrTime: Long?,
     val depDelay: Int?,
@@ -87,7 +89,7 @@ object RtParser {
             }
         }
         if (stopId.isEmpty()) return null
-        return RtStop(GtfsIndex.codeOf(stopId), arr.first, arr.second, dep.first, dep.second, skipped)
+        return RtStop(GtfsIndex.codeOf(stopId), GtfsIndex.modeOf(stopId), arr.first, arr.second, dep.first, dep.second, skipped)
     }
 
     private fun parseEvent(p: Pb): Pair<Int?, Long?> {

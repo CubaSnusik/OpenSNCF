@@ -114,5 +114,15 @@ class GtfsRealDataTest {
             }
         }
         assertTrue(trips.isNotEmpty())
+
+        // Поезда, которых нет в расписании GTFS (дополнительные): есть ли такие в ленте
+        val zipPath = System.getenv("GTFS_ZIP")
+        if (zipPath != null && File(zipPath).exists()) {
+            val idx = GtfsBuilder.build(File(zipPath))
+            val known = idx.tripId.toHashSet()
+            val extra = trips.filterKeys { it !in known }.filterValues { list -> list.any { !it.canceled } }
+            println("rt trips not in static GTFS: ${extra.size}")
+            extra.entries.take(3).forEach { (id, l) -> println("  $id stops=${l.first().stops.size} modes=${l.first().stops.values.map { it.mode }.distinct()}") }
+        }
     }
 }

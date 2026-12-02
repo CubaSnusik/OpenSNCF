@@ -203,4 +203,8 @@
     <string name="start">Start</string>
     <string name="skip">Skip</string>
     <string name="step_of">Step %1$d of %2$d</string>
-</resources>
+    <string name="locate_too_far">The nearest station, %1$s, is %2$s away. The route was not changed.</string>
+    <string name="issue_approx_title">Only approximate location</string>
+    <string name="issue_approx_text">With approximate location the app may pick the wrong station in a city. Allow precise location.</string>
+    <string name="widget_added">Widget added</string>
+    <string name="battery_row_title">No battery restrictions</string></resources>

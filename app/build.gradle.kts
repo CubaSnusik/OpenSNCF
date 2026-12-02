@@ -22,8 +22,8 @@ android {
         minSdk = 26
         targetSdk = 35
         // При каждом релизе на GitHub: увеличить оба значения, тег релиза = "v" + versionName
-        versionCode = 6
-        versionName = "2.3.1"
+        versionCode = 7
+        versionName = "2.3.2"
     }
 
     signingConfigs {

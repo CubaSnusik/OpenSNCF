@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
 import com.opensncf.app.R
 import com.opensncf.app.data.AppLocale
+import com.opensncf.app.data.Fmt
 import com.opensncf.app.data.Locator
 import com.opensncf.app.data.Prefs
 import com.opensncf.app.data.TrainRepository
@@ -52,6 +53,7 @@ class LocateActivity : ComponentActivity() {
                 LocateResult.NoPermission -> getString(R.string.locate_no_permission)
                 LocateResult.NoLocation -> getString(R.string.locate_no_location)
                 LocateResult.FarFromMyPlaces -> getString(R.string.locate_far)
+                is LocateResult.TooFar -> getString(R.string.locate_too_far, res.nearest.name, Fmt.distance(res.meters))
             }
             Toast.makeText(applicationContext, msg, Toast.LENGTH_LONG).show()
             WidgetUpdater.renderAll(applicationContext) // убираем «крутилку»
