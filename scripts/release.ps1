@@ -8,9 +8,10 @@
 # Запуск из корня проекта:
 #   .\scripts\release.ps1 -Notes "Что нового в этой версии"
 #
-# ВАЖНО: APK подписывается ключом %USERPROFILE%\.android\debug.keystore.
-# Обновление встанет поверх, только если ключ тот же. Сохраните копию этого файла:
-# без него выпустить обновление для уже установленных приложений не получится.
+# ВАЖНО: APK подписывается ключом из keystore.properties
+# (%USERPROFILE%\.android\opensncf-release.jks). Обновление встанет поверх, только если
+# ключ тот же. Сохраните копию .jks и keystore.properties: без них выпустить обновление
+# для уже установленных приложений не получится.
 #
 # Файл сохранён в UTF-8 с BOM: иначе Windows PowerShell 5.1 ломает русский текст.
 
@@ -32,6 +33,7 @@ if (-not (Get-Command gh -ErrorAction SilentlyContinue)) {
     if (Test-Path "$ghDefault\gh.exe") { $env:Path += ";$ghDefault" }
     else { Stop-Release "Нет GitHub CLI. Установите: winget install GitHub.cli, затем gh auth login" }
 }
+if (-not (Test-Path "keystore.properties")) { Stop-Release "Нет keystore.properties с ключом подписи" }
 if (git status --porcelain) { Stop-Release "Есть незакоммиченные изменения. Сначала закоммитьте и запушьте." }
 
 $gradleFile = Get-Content "app\build.gradle.kts" -Raw -Encoding UTF8

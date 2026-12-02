@@ -1,7 +1,16 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+}
+
+// Ключ подписи release-сборок: keystore.properties в корне проекта (не в git).
+// Без него release не соберётся: случайно выпустить APK с отладочной подписью нельзя.
+val keystoreProps = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
@@ -13,8 +22,19 @@ android {
         minSdk = 26
         targetSdk = 35
         // При каждом релизе на GitHub: увеличить оба значения, тег релиза = "v" + versionName
-        versionCode = 4
-        versionName = "2.2"
+        versionCode = 5
+        versionName = "2.3"
+    }
+
+    signingConfigs {
+        if (keystoreProps.getProperty("storeFile") != null) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
     }
 
     buildTypes {
@@ -23,7 +43,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {
@@ -56,6 +76,15 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     testImplementation("junit:junit:4.13.2")
+}
+
+// Release без своего ключа не собираем (иначе вышел бы неподписанный APK)
+tasks.matching { it.name == "assembleRelease" || it.name == "packageRelease" }.configureEach {
+    doFirst {
+        if (keystoreProps.getProperty("storeFile") == null) {
+            throw GradleException("Нет keystore.properties с ключом подписи: release-сборка невозможна")
+        }
+    }
 }
 
 tasks.withType<Test>().configureEach {

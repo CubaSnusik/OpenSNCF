@@ -158,7 +158,11 @@ object Updater {
             val a = installed.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
             val b = apk.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
             if (a != null && b != null && a != b) {
-                fail(file, "Обновление подписано другим ключом, установить его поверх нельзя")
+                fail(
+                    file,
+                    "Эта версия подписана новым ключом, поверх старой её не поставить. " +
+                        "Удалите приложение и установите заново со страницы github.com/$REPO/releases",
+                )
             }
         }
     }

@@ -10,3 +10,6 @@
 .cxx/
 .kotlin/
 .vscode/
+keystore.properties
+*.jks
+*.keystore
