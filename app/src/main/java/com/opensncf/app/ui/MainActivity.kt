@@ -10,7 +10,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -65,9 +65,12 @@ private fun App() {
             }
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            // Плашка «Доступна новая версия» над всеми вкладками
+            UpdateBanner()
             // Плавный переход между вкладками
             AnimatedContent(
+                modifier = Modifier.weight(1f),
                 targetState = tab,
                 transitionSpec = {
                     val dir = if (targetState > initialState) 1 else -1

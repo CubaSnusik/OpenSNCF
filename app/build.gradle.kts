@@ -12,8 +12,9 @@ android {
         applicationId = "com.opensncf.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0"
+        // При каждом релизе на GitHub: увеличить оба значения, тег релиза = "v" + versionName
+        versionCode = 3
+        versionName = "2.1"
     }
 
     buildTypes {
@@ -34,6 +35,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true // VERSION_NAME для проверки обновлений
     }
 }
 

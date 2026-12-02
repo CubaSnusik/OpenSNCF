@@ -48,6 +48,8 @@ import com.opensncf.app.data.GtfsIndex
 import com.opensncf.app.data.Locator
 import com.opensncf.app.data.Prefs
 import com.opensncf.app.data.Timetable
+import com.opensncf.app.data.Updater
+import com.opensncf.app.data.catching
 import com.opensncf.app.widget.GeoScheduler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -69,6 +71,8 @@ fun SettingsScreen(prefs: Prefs) {
     var exactOk by remember { mutableStateOf(exactAllowed()) }
     var autoGeo by remember { mutableStateOf(prefs.autoGeo) }
     var platformsMobile by remember { mutableStateOf(prefs.platformsOnMobile) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var updateMsg by remember { mutableStateOf<String?>(null) }
     var locOk by remember { mutableStateOf(Locator.hasPermission(context)) }
     var bgOk by remember { mutableStateOf(Locator.hasBackground(context)) }
 
@@ -212,6 +216,30 @@ fun SettingsScreen(prefs: Prefs) {
         }
 
         message?.let { ErrorCard(it) }
+
+        // ---- О приложении / обновления ----
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("О приложении", style = MaterialTheme.typography.titleMedium)
+                Text("Версия ${Updater.currentVersion}", style = MaterialTheme.typography.bodyMedium)
+                updateMsg?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                TextButton(enabled = !checkingUpdate, onClick = {
+                    checkingUpdate = true
+                    updateMsg = null
+                    scope.launch {
+                        catching { Updater.check(context, force = true) }
+                            .onSuccess { r ->
+                                UpdateState.release.value = r
+                                UpdateState.dismissed.value = false
+                                updateMsg = if (r != null) "Доступна версия ${r.version}, кнопка обновления вверху экрана"
+                                else "Установлена последняя версия"
+                            }
+                            .onFailure { updateMsg = "Не удалось проверить: ${it.message}" }
+                        checkingUpdate = false
+                    }
+                }) { Text(if (checkingUpdate) "Проверяю…" else "Проверить обновления") }
+            }
+        }
 
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
