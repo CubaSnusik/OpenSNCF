@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.FileProvider
 import com.opensncf.app.BuildConfig
+import com.opensncf.app.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -71,7 +72,7 @@ object Updater {
                 p.edit().putLong("checked_at", now).remove("release").apply()
                 return@withContext null
             }
-            if (code !in 200..299) throw IOException("GitHub ответил $code")
+            if (code !in 200..299) throw IOException(Txt.s(R.string.upd_err_github, code))
             val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
 
             val version = o.optString("tag_name").removePrefix("v").removePrefix("V")
@@ -111,7 +112,7 @@ object Updater {
                 c.readTimeout = 30_000
                 c.instanceFollowRedirects = true // GitHub отдаёт файл через редирект
                 c.setRequestProperty("User-Agent", "OpenSNCF-Android")
-                if (c.responseCode !in 200..299) throw IOException("Не удалось скачать: HTTP ${c.responseCode}")
+                if (c.responseCode !in 200..299) throw IOException(Txt.s(R.string.upd_err_http, c.responseCode))
                 val total = c.contentLengthLong.takeIf { it > 0 } ?: release.size
                 c.inputStream.use { input ->
                     file.outputStream().use { out ->
@@ -148,21 +149,17 @@ object Updater {
         val pm = context.packageManager
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else 0
         val apk: PackageInfo = pm.getPackageArchiveInfo(file.path, flags)
-            ?: fail(file, "Скачанный файл повреждён")
-        if (apk.packageName != context.packageName) fail(file, "Это APK другого приложения")
+            ?: fail(file, Txt.s(R.string.upd_err_corrupt))
+        if (apk.packageName != context.packageName) fail(file, Txt.s(R.string.upd_err_other_app))
         if (apk.versionName != release.version) {
-            fail(file, "Версия в файле (${apk.versionName}) не совпадает с релизом (${release.version})")
+            fail(file, Txt.s(R.string.upd_err_version, apk.versionName ?: "?", release.version))
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val installed = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
             val a = installed.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
             val b = apk.signingInfo?.apkContentsSigners?.map { it.toCharsString() }?.toSet()
             if (a != null && b != null && a != b) {
-                fail(
-                    file,
-                    "Эта версия подписана новым ключом, поверх старой её не поставить. " +
-                        "Удалите приложение и установите заново со страницы github.com/$REPO/releases",
-                )
+                fail(file, Txt.s(R.string.upd_err_key, REPO))
             }
         }
     }

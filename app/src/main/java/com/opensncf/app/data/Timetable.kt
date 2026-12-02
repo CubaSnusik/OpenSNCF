@@ -1,6 +1,7 @@
 package com.opensncf.app.data
 
 import android.content.Context
+import com.opensncf.app.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -100,10 +101,10 @@ object Timetable {
             if (forceDownload || (stale && (idx == null || mayRetry))) {
                 lastDownloadAttempt = now
                 try {
-                    _status.value = "Скачиваю расписание SNCF…"
+                    _status.value = Txt.s(R.string.tt_downloading)
                     val zip = File(context.cacheDir, "gtfs.zip")
                     download(GTFS_URL, zip)
-                    _status.value = "Обрабатываю расписание…"
+                    _status.value = Txt.s(R.string.tt_processing)
                     val built = GtfsBuilder.build(zip)
                     val tmp = File(context.filesDir, "gtfs.idx.tmp")
                     built.save(tmp)
@@ -114,7 +115,7 @@ object Timetable {
                     throw e
                 } catch (e: Exception) {
                     if (idx == null) {
-                        throw ApiException("Не удалось загрузить расписание SNCF: ${e.message ?: e.javaClass.simpleName}", retryable = true)
+                        throw ApiException(Txt.s(R.string.tt_failed, e.message ?: e.javaClass.simpleName), retryable = true)
                     }
                     // Есть старое расписание — работаем на нём.
                 } finally {
@@ -179,8 +180,8 @@ object Timetable {
         count: Int,
     ): List<Journey> {
         val idx = index(context)
-        val a = idx.stationOf(fromId) ?: throw ApiException("Вокзал отправления не найден в расписании. Выберите его заново.")
-        val b = idx.stationOf(toId) ?: throw ApiException("Вокзал прибытия не найден в расписании. Выберите его заново.")
+        val a = idx.stationOf(fromId) ?: throw ApiException(Txt.s(R.string.err_from_missing))
+        val b = idx.stationOf(toId) ?: throw ApiException(Txt.s(R.string.err_to_missing))
         val fromMs = at.atZone(Fmt.PARIS).toInstant().toEpochMilli()
 
         // Берём с запасом на час назад: опаздывающий поезд мог ещё не уехать.

@@ -1,5 +1,6 @@
 package com.opensncf.app.data
 
+import com.opensncf.app.R
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -80,14 +81,6 @@ data class Journey(
     val trainsSummary: String
         get() = legs.joinToString(" + ") { "${it.mode} ${it.number}".trim() }
 
-    val transfersText: String
-        get() = when (transfers) {
-            0 -> "без пересадок"
-            1 -> "1 пересадка"
-            in 2..4 -> "$transfers пересадки"
-            else -> "$transfers пересадок"
-        }
-
     fun toJson(): JSONObject = JSONObject()
         .put("legs", JSONArray(legs.map { it.toJson() }))
         .put("transfers", transfers)
@@ -118,10 +111,10 @@ data class JourneyStatus(val text: String, val kind: StatusKind)
 fun Journey.statusInfo(fresh: Boolean = true): JourneyStatus {
     val d = maxOf(delayMinutes, arrivalDelayMinutes)
     return when {
-        cancelled -> JourneyStatus("Отменён", StatusKind.BAD)
-        d > 0 -> JourneyStatus("Задержка +$d мин", StatusKind.WARN)
-        live && fresh -> JourneyStatus("Вовремя", StatusKind.OK)
-        else -> JourneyStatus("По расписанию", StatusKind.NEUTRAL)
+        cancelled -> JourneyStatus(Txt.s(R.string.status_cancelled), StatusKind.BAD)
+        d > 0 -> JourneyStatus(Txt.s(R.string.status_delay, d), StatusKind.WARN)
+        live && fresh -> JourneyStatus(Txt.s(R.string.status_on_time), StatusKind.OK)
+        else -> JourneyStatus(Txt.s(R.string.status_scheduled), StatusKind.NEUTRAL)
     }
 }
 

@@ -1,6 +1,204 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Английский: язык по умолчанию (и для языков системы, которых нет в приложении) -->
 <resources>
-    <string name="app_name">OpenSNCF</string>
-    <string name="widget_name">Мой поезд</string>
-    <string name="widget_description">Ближайший поезд по вашему маршруту</string>
+    <string name="app_name" translatable="false">OpenSNCF</string>
+    <string name="widget_name">My train</string>
+    <string name="widget_description">Next train on your route</string>
+
+    <!-- Вкладки -->
+    <string name="tab_train">Train</string>
+    <string name="tab_schedule">Timetable</string>
+    <string name="tab_more">More</string>
+
+    <!-- Главный экран -->
+    <string name="home_title">My train</string>
+    <string name="action_refresh">Refresh</string>
+    <string name="from">From</string>
+    <string name="to">To</string>
+    <string name="pick_station">Choose station</string>
+    <string name="swap_short">Reverse</string>
+    <string name="i_am_here">I\'m here</string>
+    <string name="home_setup_hint">Tap “From” and “To” to choose stations. The route is saved automatically.</string>
+    <string name="example_route">Example: Vendenheim → Strasbourg</string>
+    <string name="locate_at_station">You are at %1$s station</string>
+    <string name="locate_no_permission">No location access</string>
+    <string name="locate_no_location">Could not get your location. Turn on location.</string>
+    <string name="locate_far">None of your stations is nearby</string>
+    <string name="no_direct_trains">No direct trains soon</string>
+    <string name="next_trains">Next</string>
+    <string name="footer_data">SNCF open data. Direct trains only, Paris time.</string>
+    <string name="cancelled_one">Train %1$s cancelled</string>
+    <string name="cancelled_many">Trains %1$s cancelled</string>
+    <string name="cancelled_next_below">The next train is below</string>
+    <string name="cancelled_none_after">No other trains soon</string>
+    <string name="next_train_until">Next train, %1$s</string>
+    <string name="train_summary">%1$s, travel time %2$s</string>
+    <string name="direction">Towards %1$s</string>
+    <string name="platform_load">Load platform (about 14 MB)</string>
+    <string name="platform_not_announced">Platform not announced yet, usually 20 minutes before departure</string>
+    <string name="platform_big">Platform %1$s</string>
+    <string name="platform_short">Pl. %1$s</string>
+    <string name="arrival_platform">Arrival at %1$s: platform %2$s</string>
+
+    <!-- Статусы -->
+    <string name="status_cancelled">Cancelled</string>
+    <string name="status_delay">Delay +%1$d min</string>
+    <string name="status_on_time">On time</string>
+    <string name="status_scheduled">Scheduled</string>
+
+    <!-- Время -->
+    <string name="fmt_departing">departing</string>
+    <string name="fmt_in_min">in %1$d min</string>
+    <string name="fmt_in_h_min">in %1$d h %2$d min</string>
+    <string name="fmt_min">%1$d min</string>
+    <string name="fmt_h_min">%1$d h %2$02d min</string>
+    <string name="today">Today</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="dist_m">%1$d m</string>
+    <string name="dist_km">%1$.1f km</string>
+
+    <!-- Выбор вокзала -->
+    <string name="picker_from_title">Where from?</string>
+    <string name="picker_to_title">Where to?</string>
+    <string name="picker_hint">Station name</string>
+    <string name="clear">Clear</string>
+    <string name="nearest_gps">Nearest station (GPS)</string>
+    <string name="locating">Finding your location…</string>
+    <string name="distance_from_you">%1$s from you</string>
+    <string name="recent">Recent</string>
+    <string name="nothing_found">Nothing found</string>
+    <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
+
+    <!-- Расписание -->
+    <string name="schedule_title">Timetable</string>
+    <string name="now">Now</string>
+    <string name="find_trains">Find trains</string>
+    <string name="no_direct_found">No direct trains found</string>
+    <string name="show_later">Show later trains</string>
+    <string name="other_date">Other date</string>
+    <string name="time_morning">Morning</string>
+    <string name="time_noon">Midday</string>
+    <string name="time_evening">Evening</string>
+    <string name="pick_time">Choose time</string>
+    <string name="pick_date">Choose date</string>
+    <string name="when_label">When</string>
+
+    <!-- Ещё / настройки -->
+    <string name="more_title">More</string>
+    <string name="language">Language</string>
+    <string name="lang_system">System</string>
+    <string name="auto_geo_title">Auto direction by GPS</string>
+    <string name="auto_geo_desc">Every 20 minutes and after your train arrives, the app checks which station of your route you are at and reverses the route by itself.</string>
+    <string name="perm_location">Location access</string>
+    <string name="perm_bg_location">Background location: choose “Allow all the time”</string>
+    <string name="allow">Allow</string>
+    <string name="open">Open</string>
+    <string name="granted">Allowed</string>
+    <string name="platforms_mobile_title">Platforms over mobile data</string>
+    <string name="platforms_mobile_desc">SNCF announces the platform about 20 minutes before departure. Platform data is about 14 MB, so it downloads by itself over Wi-Fi, and over mobile data only if this is on. Without it, the next train has a “Load platform” button.</string>
+    <string name="exact_title">Exact time on the widget</string>
+    <string name="exact_desc">Allow “Alarms &amp; reminders” so the widget switches to the next train exactly at departure.</string>
+    <string name="battery_title">Background work</string>
+    <string name="battery_desc">Disable battery optimization for the app so the widget and auto direction keep working in the background.</string>
+    <string name="schedule_data_title">Timetable data</string>
+    <string name="schedule_data_desc">SNCF open data (TGV INOUI, OUIGO, Intercités, TER) and real-time delays from transport.data.gouv.fr. No sign-up. Updated automatically every 3 days.</string>
+    <string name="data_not_loaded">Not loaded yet</string>
+    <string name="data_loaded">Loaded %1$s, %2$d trips</string>
+    <string name="update_now">Update now</string>
+    <string name="widget_title">Widget</string>
+    <string name="widget_desc">Buttons on the widget: the pin finds your station by GPS, the arrows reverse the direction, the circular arrow refreshes. Make the widget smaller and it becomes compact, without the train picture.</string>
+    <string name="add_widget">Add widget</string>
+    <string name="about_title">About</string>
+    <string name="version">Version %1$s</string>
+    <string name="check_updates">Check for updates</string>
+    <string name="checking">Checking…</string>
+    <string name="update_available_top">Version %1$s is available, the update button is at the top</string>
+    <string name="latest_installed">You have the latest version</string>
+    <string name="check_failed">Could not check: %1$s</string>
+    <string name="setup_again">Run setup again</string>
+
+    <!-- Обновление -->
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_installed">Installed: %1$s%2$s</string>
+    <string name="update_size">, %1$.1f MB</string>
+    <string name="hide">Hide</string>
+    <string name="downloading_pct">Downloading… %1$d%%</string>
+    <string name="downloading">Downloading…</string>
+    <string name="install">Install</string>
+    <string name="update">Update</string>
+    <string name="allow_install_hint">Allow installs from this app, then tap “Install” again</string>
+    <string name="download_failed">Could not download the update</string>
+    <string name="upd_err_http">Download failed: HTTP %1$d</string>
+    <string name="upd_err_github">GitHub replied %1$d</string>
+    <string name="upd_err_corrupt">The downloaded file is corrupted</string>
+    <string name="upd_err_other_app">This APK is for another app</string>
+    <string name="upd_err_version">The file version (%1$s) does not match the release (%2$s)</string>
+    <string name="upd_err_key">This version is signed with a new key and cannot be installed over the old one. Uninstall the app and install it again from github.com/%1$s/releases</string>
+
+    <!-- Ошибки данных -->
+    <string name="tt_downloading">Downloading the SNCF timetable…</string>
+    <string name="tt_processing">Processing the timetable…</string>
+    <string name="tt_failed">Could not load the SNCF timetable: %1$s</string>
+    <string name="err_from_missing">Departure station not found in the timetable. Choose it again.</string>
+    <string name="err_to_missing">Arrival station not found in the timetable. Choose it again.</string>
+    <string name="err_no_route">Route not set</string>
+    <string name="err_generic">Error: %1$s</string>
+    <string name="err_load">Loading error</string>
+
+    <!-- Виджет -->
+    <string name="w_where_to">Where to?</string>
+    <string name="w_tap_to_setup">Tap to choose a route</string>
+    <string name="w_loading">Loading…</string>
+    <string name="w_all_cancelled">Next trains are cancelled</string>
+    <string name="w_no_trains">No trains soon</string>
+    <string name="w_in">in %s</string>
+    <string name="w_cancelled_one">Cancelled %1$s</string>
+    <string name="w_cancelled_many">Cancelled %1$s</string>
+    <string name="w_next">Next %1$s</string>
+    <string name="w_cancelled_mark">(cancelled)</string>
+    <string name="w_refreshing">Refreshing…</string>
+    <string name="w_swapping">Reversing direction…</string>
+    <string name="w_departure_from">Departure: %1$s</string>
+    <string name="w_sample_next">Next 16:09, 16:25, 16:39</string>
+    <string name="w_sample_platform">Platform C</string>
+    <string name="cd_locate">Where am I</string>
+    <string name="cd_swap">Reverse direction</string>
+    <string name="cd_refresh">Refresh</string>
+    <string name="cd_train">Train</string>
+    <string name="toast_no_perm">The station cannot be detected without location access</string>
+
+    <!-- Предупреждения сверху -->
+    <string name="fix">Fix</string>
+    <string name="issue_location_title">No location access</string>
+    <string name="issue_location_text">Auto direction by GPS is on but cannot work.</string>
+    <string name="issue_bg_title">Background location is not allowed</string>
+    <string name="issue_bg_text">Without it the route will not switch while the app is closed.</string>
+    <string name="issue_gps_off_title">Location is turned off</string>
+    <string name="issue_gps_off_text">Turn it on so the app can find your station.</string>
+    <string name="issue_exact_title">The widget may switch late</string>
+    <string name="issue_exact_text">Allow “Alarms &amp; reminders” for the exact departure time.</string>
+    <string name="issue_battery_title">Battery saving may stop updates</string>
+    <string name="issue_battery_text">Let the app work in the background so the widget stays up to date.</string>
+
+    <!-- Первый запуск -->
+    <string name="ob_welcome_title">Welcome to OpenSNCF</string>
+    <string name="ob_welcome_text">Your next train, its platform and delays at a glance. Setup takes a minute.</string>
+    <string name="ob_route_title">Your route</string>
+    <string name="ob_route_text">Choose the trip you take most often. You can reverse it any time.</string>
+    <string name="ob_perms_title">Permissions</string>
+    <string name="ob_perms_text">All of them are optional. Each one improves something specific.</string>
+    <string name="ob_perm_location_desc">Find the nearest station with the “I\'m here” button.</string>
+    <string name="ob_perm_auto_desc">Reverse the route automatically when you arrive. Needs background location.</string>
+    <string name="ob_perm_exact_desc">The widget switches to the next train exactly at departure.</string>
+    <string name="ob_perm_battery_desc">Keeps the widget updating in the background.</string>
+    <string name="ob_perm_platforms_desc">Platforms over mobile data, about 14 MB each time.</string>
+    <string name="ob_widget_title">Add the widget</string>
+    <string name="ob_widget_text">The next train, its platform and a countdown right on your home screen.</string>
+    <string name="ob_widget_manual">If the button does not work: long-press the home screen, then Widgets and OpenSNCF.</string>
+    <string name="next">Next</string>
+    <string name="back">Back</string>
+    <string name="start">Start</string>
+    <string name="skip">Skip</string>
+    <string name="step_of">Step %1$d of %2$d</string>
 </resources>

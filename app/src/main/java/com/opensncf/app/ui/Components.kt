@@ -57,6 +57,8 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.opensncf.app.R
+import androidx.compose.ui.res.stringResource
 import com.opensncf.app.data.Fmt
 import com.opensncf.app.data.Journey
 import com.opensncf.app.data.Leg
@@ -110,7 +112,7 @@ fun PlatformBadge(platform: String, big: Boolean = false) {
         shape = MaterialTheme.shapes.small,
     ) {
         Text(
-            if (big) "Платформа $platform" else "Платф. $platform",
+            stringResource(if (big) R.string.platform_big else R.string.platform_short, platform),
             style = if (big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
@@ -173,7 +175,7 @@ fun JourneyCard(j: Journey, now: Long, showDay: Boolean = false) {
             Spacer(Modifier.height(6.dp))
             StatusLine(j)
             Text(
-                "${j.trainsSummary}, в пути ${Fmt.duration(j.durationSec)}",
+                stringResource(R.string.train_summary, j.trainsSummary, Fmt.duration(j.durationSec)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -195,12 +197,16 @@ fun ErrorCard(text: String) {
     }
 }
 
-/** Диалог выбора вокзала: ближайший по GPS, недавние и поиск по названию. */
+/**
+ * Диалог выбора вокзала: ближайший по GPS, недавние и поиск по названию.
+ * @param showGps строка «Ближайший вокзал (GPS)»: нужна для «Откуда», для «Куда» бессмысленна
+ */
 @Composable
 fun StationPickerDialog(
     title: String,
     onDismiss: () -> Unit,
     onPick: (Station) -> Unit,
+    showGps: Boolean = true,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -220,11 +226,11 @@ fun StationPickerDialog(
         scope.launch {
             val r = catching { TrainRepository.nearestStation(context) }.getOrNull()
             locating = false
-            if (r == null) locateMsg = "Не удалось определить местоположение" else nearest = r
+            if (r == null) locateMsg = context.getString(R.string.locate_no_location) else nearest = r
         }
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (Locator.hasPermission(context)) doLocate() else locateMsg = "Нет доступа к геолокации"
+        if (Locator.hasPermission(context)) doLocate() else locateMsg = context.getString(R.string.locate_no_permission)
     }
 
     LaunchedEffect(query) {
@@ -261,9 +267,9 @@ fun StationPickerDialog(
                     singleLine = true,
                     leadingIcon = { Icon(Icons.Filled.Search, null) },
                     trailingIcon = {
-                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, "Очистить") }
+                        if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, stringResource(R.string.clear)) }
                     },
-                    placeholder = { Text("Название вокзала") },
+                    placeholder = { Text(stringResource(R.string.picker_hint)) },
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(8.dp))
@@ -272,11 +278,13 @@ fun StationPickerDialog(
                     if (query.trim().length < 2) {
                         // Быстрый выбор: GPS + недавние
                         LazyColumn {
-                            item {
+                            if (showGps) item {
                                 PickRow(
                                     icon = { Icon(Icons.Filled.LocationOn, null, tint = MaterialTheme.colorScheme.primary) },
-                                    title = nearest?.first?.name ?: if (locating) "Определяю, где вы…" else "Ближайший вокзал (GPS)",
-                                    subtitle = nearest?.second?.let { "${formatDistance(it)} от вас" } ?: locateMsg,
+                                    title = nearest?.first?.name
+                                        ?: stringResource(if (locating) R.string.locating else R.string.nearest_gps),
+                                    subtitle = nearest?.second?.let { stringResource(R.string.distance_from_you, Fmt.distance(it)) }
+                                        ?: locateMsg,
                                     onClick = {
                                         val n = nearest
                                         when {
@@ -294,7 +302,7 @@ fun StationPickerDialog(
                             if (recents.isNotEmpty()) {
                                 item {
                                     Text(
-                                        "Недавние",
+                                        stringResource(R.string.recent),
                                         style = MaterialTheme.typography.labelLarge,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
@@ -316,7 +324,7 @@ fun StationPickerDialog(
                         }
                         error != null -> Text(error!!, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(8.dp))
                         results.isEmpty() -> Text(
-                            "Ничего не найдено",
+                            stringResource(R.string.nothing_found),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(8.dp),
                         )
@@ -329,7 +337,7 @@ fun StationPickerDialog(
                     }
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = onDismiss) { Text("Отмена") }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
                 }
             }
         }
@@ -357,6 +365,3 @@ private fun PickRow(icon: (@Composable () -> Unit)?, title: String, subtitle: St
         }
     }
 }
-
-fun formatDistance(m: Double): String =
-    if (m < 1000) "${(m / 10).toInt() * 10} м" else "%.1f км".format(m / 1000)

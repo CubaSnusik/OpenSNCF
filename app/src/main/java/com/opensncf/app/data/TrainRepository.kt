@@ -2,6 +2,7 @@ package com.opensncf.app.data
 
 import android.content.Context
 import android.net.ConnectivityManager
+import com.opensncf.app.R
 import com.opensncf.app.widget.WidgetUpdater
 import java.time.LocalDateTime
 
@@ -62,7 +63,7 @@ object TrainRepository {
         onFirst: ((List<Journey>) -> Unit)? = null,
     ): List<Journey> {
         val prefs = Prefs(context)
-        val route = homeRoute(prefs) ?: throw ApiException("Маршрут не настроен")
+        val route = homeRoute(prefs) ?: throw ApiException(Txt.s(R.string.err_no_route))
 
         suspend fun query() = Timetable.journeys(
             context = context,

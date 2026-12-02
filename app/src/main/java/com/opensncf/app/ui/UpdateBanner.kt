@@ -36,6 +36,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.opensncf.app.R
+import androidx.compose.ui.res.stringResource
 import com.opensncf.app.data.Updater
 import com.opensncf.app.data.catching
 import kotlinx.coroutines.launch
@@ -68,7 +70,7 @@ fun UpdateBanner() {
         if (Updater.canInstall(context)) {
             Updater.install(context, file)
         } else {
-            error = "Разрешите установку из этого приложения и нажмите «Установить» ещё раз"
+            error = context.getString(R.string.allow_install_hint)
             context.startActivity(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -89,7 +91,7 @@ fun UpdateBanner() {
                 }
                 .onFailure {
                     progress = null
-                    error = it.message ?: "Не удалось скачать обновление"
+                    error = it.message ?: context.getString(R.string.download_failed)
                 }
         }
     }
@@ -110,12 +112,12 @@ fun UpdateBanner() {
                     Icon(Icons.Filled.SystemUpdate, null)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("Доступна версия ${r.version}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        val sizeMb = if (r.size > 0) ", %.1f МБ".format(r.size / 1_048_576.0) else ""
-                        Text("Сейчас установлена ${Updater.currentVersion}$sizeMb", style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.update_available, r.version), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        val sizeMb = if (r.size > 0) stringResource(R.string.update_size, r.size / 1_048_576.0) else ""
+                        Text(stringResource(R.string.update_installed, Updater.currentVersion, sizeMb), style = MaterialTheme.typography.bodySmall)
                     }
                     if (progress == null) {
-                        IconButton(onClick = { dismissed = true }) { Icon(Icons.Filled.Close, "Скрыть") }
+                        IconButton(onClick = { dismissed = true }) { Icon(Icons.Filled.Close, stringResource(R.string.hide)) }
                     }
                 }
                 r.notes.lineSequence().firstOrNull { it.isNotBlank() }?.let {
@@ -132,13 +134,13 @@ fun UpdateBanner() {
                     if (p >= 0f) LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth().padding(end = 12.dp))
                     else LinearProgressIndicator(Modifier.fillMaxWidth().padding(end = 12.dp))
                     Text(
-                        if (p >= 0f) "Скачиваю… ${(p * 100).toInt()}%" else "Скачиваю…",
+                        if (p >= 0f) stringResource(R.string.downloading_pct, (p * 100).toInt()) else stringResource(R.string.downloading),
                         style = MaterialTheme.typography.bodySmall,
                         modifier = Modifier.padding(top = 4.dp),
                     )
                 } else {
                     Button(onClick = { start(r) }) {
-                        Text(if (downloaded?.exists() == true) "Установить" else "Обновить")
+                        Text(stringResource(if (downloaded?.exists() == true) R.string.install else R.string.update))
                     }
                 }
                 error?.let {

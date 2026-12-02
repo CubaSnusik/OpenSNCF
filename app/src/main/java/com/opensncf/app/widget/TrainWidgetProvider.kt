@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import com.opensncf.app.data.Prefs
 import com.opensncf.app.data.TrainRepository
+import com.opensncf.app.data.Txt
+import com.opensncf.app.R
 
 class TrainWidgetProvider : AppWidgetProvider() {
 
@@ -51,7 +53,7 @@ class TrainWidgetProvider : AppWidgetProvider() {
             ACTION_PRE -> WidgetScheduler.refreshNow(context, force = false)
             ACTION_REFRESH -> {
                 Prefs(context).lastError = null
-                WidgetUpdater.showBusy(context, "Обновляю…")
+                WidgetUpdater.showBusy(context, Txt.s(R.string.w_refreshing))
                 WidgetScheduler.refreshNow(context, force = true, userInitiated = true)
             }
             ACTION_SWAP -> {
@@ -59,7 +61,7 @@ class TrainWidgetProvider : AppWidgetProvider() {
                 prefs.swap()
                 prefs.lastError = null
                 WidgetUpdater.renderAll(context)
-                WidgetUpdater.showBusy(context, "Меняю направление…")
+                WidgetUpdater.showBusy(context, Txt.s(R.string.w_swapping))
                 WidgetScheduler.refreshNow(context, force = true, userInitiated = true)
             }
         }

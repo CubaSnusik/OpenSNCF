@@ -71,6 +71,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.opensncf.app.R
+import androidx.compose.ui.res.stringResource
 import com.opensncf.app.data.Fmt
 import com.opensncf.app.data.Journey
 import com.opensncf.app.data.Locator
@@ -122,11 +124,11 @@ fun HomeScreen(prefs: Prefs) {
             locating = false
             if (explicit) {
                 info = when (r) {
-                    is LocateResult.Changed -> "Вы у вокзала ${r.from.name}"
-                    is LocateResult.Same -> "Вы у вокзала ${r.from.name}"
-                    LocateResult.NoPermission -> "Нет доступа к геолокации"
-                    LocateResult.NoLocation -> "Не удалось определить местоположение. Включите геолокацию."
-                    LocateResult.FarFromMyPlaces -> "Рядом нет ваших вокзалов"
+                    is LocateResult.Changed -> context.getString(R.string.locate_at_station, r.from.name)
+                    is LocateResult.Same -> context.getString(R.string.locate_at_station, r.from.name)
+                    LocateResult.NoPermission -> context.getString(R.string.locate_no_permission)
+                    LocateResult.NoLocation -> context.getString(R.string.locate_no_location)
+                    LocateResult.FarFromMyPlaces -> context.getString(R.string.locate_far)
                 }
             }
             if (r is LocateResult.Changed) changed()
@@ -134,7 +136,7 @@ fun HomeScreen(prefs: Prefs) {
     }
 
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        if (Locator.hasPermission(context)) doLocate(true) else info = "Нет доступа к геолокации"
+        if (Locator.hasPermission(context)) doLocate(true) else info = context.getString(R.string.locate_no_permission)
     }
 
     // Вернулись в приложение: подхватываем изменения с виджета и (в авто-режиме) смотрим, где ты.
@@ -169,7 +171,8 @@ fun HomeScreen(prefs: Prefs) {
 
     picker?.let { which ->
         StationPickerDialog(
-            title = if (which == 0) "Откуда едем?" else "Куда едем?",
+            title = stringResource(if (which == 0) R.string.picker_from_title else R.string.picker_to_title),
+            showGps = which == 0,
             onDismiss = { picker = null },
             onPick = { st ->
                 picker = null
@@ -234,7 +237,7 @@ private fun HomeBody(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (key == currentKey) error = e.message ?: "Ошибка загрузки"
+                if (key == currentKey) error = e.message ?: context.getString(R.string.err_load)
             } finally {
                 if (key == currentKey) loading = false
             }
@@ -282,10 +285,10 @@ private fun HomeBody(
     ) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Мой поезд", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+                Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
                 if (configured) {
                     if (loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    else IconButton(onClick = { load() }) { Icon(Icons.Filled.Refresh, "Обновить") }
+                    else IconButton(onClick = { load() }) { Icon(Icons.Filled.Refresh, stringResource(R.string.action_refresh)) }
                 }
             }
         }
@@ -300,12 +303,12 @@ private fun HomeBody(
         if (!configured) {
             item {
                 Text(
-                    "Нажмите на «Откуда» и «Куда» и выберите вокзалы. Маршрут сохранится сам.",
+                    stringResource(R.string.home_setup_hint),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             item {
-                AssistChip(onClick = onExample, label = { Text("Пример: Vendenheim → Strasbourg") })
+                AssistChip(onClick = onExample, label = { Text(stringResource(R.string.example_route)) })
             }
         }
 
@@ -357,7 +360,7 @@ private fun HomeBody(
                 }
                 else -> item(key = "empty") {
                     Text(
-                        "Ближайших прямых поездов не найдено",
+                        stringResource(R.string.no_direct_trains),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(8.dp).animateItem(),
                     )
@@ -365,7 +368,7 @@ private fun HomeBody(
             }
             if (pick.later.isNotEmpty()) {
                 item(key = "nextTitle") {
-                    Text("Следующие", style = MaterialTheme.typography.titleMedium, modifier = Modifier.animateItem())
+                    Text(stringResource(R.string.next_trains), style = MaterialTheme.typography.titleMedium, modifier = Modifier.animateItem())
                 }
                 items(pick.later.distinctBy { it.key }, key = { it.key }) {
                     Box(Modifier.animateItem()) { JourneyCard(it, now) }
@@ -373,7 +376,7 @@ private fun HomeBody(
             }
             item(key = "footer") {
                 Text(
-                    "Открытые данные SNCF. Только прямые поезда, время парижское.",
+                    stringResource(R.string.footer_data),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.animateItem(),
@@ -399,9 +402,9 @@ fun RouteCard(
     val rotation by animateFloatAsState(turns * 180f, tween(450), label = "swapRotation")
     Card(Modifier.fillMaxWidth().animateContentSize()) {
         Column(Modifier.padding(vertical = 8.dp)) {
-            StationRow(Icons.Filled.TripOrigin, "Откуда", from, onPickFrom)
+            StationRow(Icons.Filled.TripOrigin, stringResource(R.string.from), from, onPickFrom)
             HorizontalDivider(Modifier.padding(start = 56.dp, end = 16.dp))
-            StationRow(Icons.Filled.Flag, "Куда", to, onPickTo)
+            StationRow(Icons.Filled.Flag, stringResource(R.string.to), to, onPickTo)
             FlowRow(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -409,14 +412,14 @@ fun RouteCard(
                 FilledTonalButton(onClick = { turns++; onSwap() }, enabled = from != null && to != null) {
                     Icon(Icons.Filled.SwapVert, null, modifier = Modifier.rotate(rotation))
                     Spacer(Modifier.width(6.dp))
-                    Text("Обратно")
+                    Text(stringResource(R.string.swap_short))
                 }
                 if (onLocate != null) {
                     FilledTonalButton(onClick = onLocate, enabled = !locating) {
                         if (locating) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         else Icon(Icons.Filled.LocationOn, null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Я здесь")
+                        Text(stringResource(R.string.i_am_here))
                     }
                 }
             }
@@ -447,7 +450,7 @@ private fun StationRow(icon: ImageVector, label: String, station: Station?, onCl
                 label = "stationName",
             ) { st ->
                 Text(
-                    st?.name ?: "Выбрать вокзал",
+                    st?.name ?: stringResource(R.string.pick_station),
                     style = MaterialTheme.typography.titleMedium,
                     color = if (st == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
                 )
@@ -472,12 +475,12 @@ private fun CancelledBanner(cancelled: List<Journey>, hasNext: Boolean) {
             Column(Modifier.weight(1f)) {
                 val what = cancelled.joinToString(", ") { "${Fmt.time(it.departure)} (${it.trainsSummary})" }
                 Text(
-                    if (cancelled.size == 1) "Поезд $what отменён" else "Поезда $what отменены",
+                    stringResource(if (cancelled.size == 1) R.string.cancelled_one else R.string.cancelled_many, what),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    if (hasNext) "Ниже следующий поезд" else "Других поездов в ближайшее время нет",
+                    stringResource(if (hasNext) R.string.cancelled_next_below else R.string.cancelled_none_after),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -493,7 +496,7 @@ private fun NextTrainCard(j: Journey, now: Long, onLoadPlatform: (() -> Unit)?) 
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(16.dp)) {
-            Text("Ближайший поезд, ${Fmt.until(j.departure, now)}", style = MaterialTheme.typography.labelLarge)
+            Text(stringResource(R.string.next_train_until, Fmt.until(j.departure, now)), style = MaterialTheme.typography.labelLarge)
             Spacer(Modifier.height(8.dp))
             TrainImage(j.mainLeg, Modifier.fillMaxWidth(), animateArrival = true)
             Spacer(Modifier.height(8.dp))
@@ -513,23 +516,23 @@ private fun NextTrainCard(j: Journey, now: Long, onLoadPlatform: (() -> Unit)?) 
             } else if (soon && onLoadPlatform != null) {
                 // Мобильный интернет: платформу не качаем сами, предлагаем кнопку
                 TextButton(onClick = onLoadPlatform, contentPadding = PaddingValues(0.dp)) {
-                    Text("Загрузить платформу (около 14 МБ)")
+                    Text(stringResource(R.string.platform_load))
                 }
             } else if (j.departure - now < 3 * 3_600_000L) {
                 Text(
-                    "Платформа ещё не объявлена, обычно её объявляют за 20 минут",
+                    stringResource(R.string.platform_not_announced),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.75f),
                 )
             }
             Spacer(Modifier.height(4.dp))
             StatusLine(j)
-            Text("${j.trainsSummary}, в пути ${Fmt.duration(j.durationSec)}", style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.train_summary, j.trainsSummary, Fmt.duration(j.durationSec)), style = MaterialTheme.typography.bodyMedium)
             if (leg.arrPlatform.isNotEmpty()) {
-                Text("Прибытие в ${leg.to}: платформа ${leg.arrPlatform}", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.arrival_platform, leg.to, leg.arrPlatform), style = MaterialTheme.typography.bodySmall)
             }
             if (j.mainLeg.direction.isNotBlank()) {
-                Text("Направление: ${j.mainLeg.direction}", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.direction, j.mainLeg.direction), style = MaterialTheme.typography.bodySmall)
             }
         }
     }

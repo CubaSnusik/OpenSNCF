@@ -14,6 +14,8 @@ import androidx.work.WorkerParameters
 import com.opensncf.app.data.ApiException
 import com.opensncf.app.data.Prefs
 import com.opensncf.app.data.TrainRepository
+import com.opensncf.app.data.Txt
+import com.opensncf.app.R
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.TimeUnit
 
@@ -72,7 +74,7 @@ class WidgetRefreshWorker(context: Context, params: WorkerParameters) : Coroutin
             WidgetUpdater.renderAll(applicationContext)
             if (e.retryable && runAttemptCount < 3) Result.retry() else Result.success()
         } catch (e: Exception) {
-            prefs.lastError = "Ошибка: ${e.message}"
+            prefs.lastError = Txt.s(R.string.err_generic, e.message ?: e.javaClass.simpleName)
             WidgetUpdater.renderAll(applicationContext)
             Result.success()
         }

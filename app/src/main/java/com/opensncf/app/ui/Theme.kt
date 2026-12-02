@@ -15,6 +15,8 @@ private val Light = lightColorScheme(
     onPrimaryContainer = Color(0xFF0B2547),
     secondary = Color(0xFF8E3B76),
     secondaryContainer = Color(0xFFF6DDEB),
+    tertiaryContainer = Color(0xFFFFE8C2),
+    onTertiaryContainer = Color(0xFF3D2600),
     background = Color(0xFFF7F8FA),
     surface = Color(0xFFF7F8FA),
 )
@@ -26,6 +28,8 @@ private val Dark = darkColorScheme(
     onPrimaryContainer = Color(0xFFD8E6F8),
     secondary = Color(0xFFE6B3D4),
     secondaryContainer = Color(0xFF5B1A4A),
+    tertiaryContainer = Color(0xFF4F3A10),
+    onTertiaryContainer = Color(0xFFFFE2B0),
     background = Color(0xFF121418),
     surface = Color(0xFF121418),
 )
@@ -34,6 +38,8 @@ private val Dark = darkColorScheme(
 fun OpenSncfTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
 }
+
+val StatusOkColor = Color(0xFF2E9E5B)
 
 fun StatusKind.color(): Color = when (this) {
     StatusKind.OK -> Color(0xFF2E9E5B)

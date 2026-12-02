@@ -43,6 +43,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.opensncf.app.R
+import androidx.compose.ui.res.stringResource
 import com.opensncf.app.data.Fmt
 import com.opensncf.app.data.Journey
 import com.opensncf.app.data.Prefs
@@ -114,7 +116,7 @@ fun ScheduleScreen(prefs: Prefs, settingsVersion: Int) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (id == searchId) error = e.message ?: "Ошибка загрузки"
+                if (id == searchId) error = e.message ?: context.getString(R.string.err_load)
             } finally {
                 if (id == searchId) loading = false
             }
@@ -125,14 +127,12 @@ fun ScheduleScreen(prefs: Prefs, settingsVersion: Int) {
         if (from != null && to != null) search(false)
     }
 
-    val base = at ?: LocalDateTime.now(Fmt.PARIS)
-
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         modifier = Modifier.fillMaxSize(),
     ) {
-        item { Text("Расписание", style = MaterialTheme.typography.headlineSmall) }
+        item { Text(stringResource(R.string.schedule_title), style = MaterialTheme.typography.headlineSmall) }
 
         item {
             RouteCard(
@@ -147,27 +147,11 @@ fun ScheduleScreen(prefs: Prefs, settingsVersion: Int) {
         }
 
         item {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = at == null, onClick = { at = null }, label = { Text("Сейчас") })
-                OutlinedButton(onClick = {
-                    DatePickerDialog(context, { _, y, m, d ->
-                        at = LocalDateTime.of(y, m + 1, d, base.hour, base.minute)
-                    }, base.year, base.monthValue - 1, base.dayOfMonth).show()
-                }) {
-                    Icon(Icons.Filled.CalendarMonth, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(Fmt.day(base.toLocalDate()))
-                }
-                OutlinedButton(onClick = {
-                    TimePickerDialog(context, { _, hh, mm ->
-                        at = base.withHour(hh).withMinute(mm).withSecond(0)
-                    }, base.hour, base.minute, true).show()
-                }) {
-                    Icon(Icons.Filled.AccessTime, null)
-                    Spacer(Modifier.width(6.dp))
-                    Text(base.format(DateTimeFormatter.ofPattern("HH:mm")))
-                }
-            }
+            // Своя лента дней + быстрые кнопки времени; смена даты/времени сразу запускает поиск
+            WhenPicker(at = at, onChange = {
+                at = it
+                if (from != null && to != null) search(false)
+            })
         }
 
         item {
@@ -175,7 +159,7 @@ fun ScheduleScreen(prefs: Prefs, settingsVersion: Int) {
                 onClick = { search(false) },
                 enabled = from != null && to != null && !loading,
                 modifier = Modifier.fillMaxWidth(),
-            ) { Text("Найти поезда") }
+            ) { Text(stringResource(R.string.find_trains)) }
         }
 
         status?.let { s ->
@@ -189,7 +173,7 @@ fun ScheduleScreen(prefs: Prefs, settingsVersion: Int) {
         error?.let { item { ErrorCard(it) } }
 
         if (searched && results.isEmpty() && !loading) {
-            item { Text("Прямых поездов не найдено", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            item { Text(stringResource(R.string.no_direct_found), color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
 
         items(results.distinctBy { it.key }, key = { it.key }) {
@@ -204,7 +188,7 @@ fun ScheduleScreen(prefs: Prefs, settingsVersion: Int) {
         } else if (results.isNotEmpty()) {
             item(key = "more") {
                 OutlinedButton(onClick = { search(true) }, modifier = Modifier.fillMaxWidth().animateItem()) {
-                    Text("Показать более поздние")
+                    Text(stringResource(R.string.show_later))
                 }
             }
         }
@@ -212,7 +196,8 @@ fun ScheduleScreen(prefs: Prefs, settingsVersion: Int) {
 
     picker?.let { which ->
         StationPickerDialog(
-            title = if (which == 0) "Откуда" else "Куда",
+            title = stringResource(if (which == 0) R.string.picker_from_title else R.string.picker_to_title),
+            showGps = which == 0,
             onDismiss = { picker = null },
             onPick = {
                 if (which == 0) from = it else to = it

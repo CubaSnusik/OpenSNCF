@@ -18,6 +18,7 @@ import com.opensncf.app.data.Fmt
 import com.opensncf.app.data.Prefs
 import com.opensncf.app.data.StatusKind
 import com.opensncf.app.data.TrainRepository
+import com.opensncf.app.data.Txt
 import com.opensncf.app.data.statusInfo
 import com.opensncf.app.render.TrainRenderer
 import com.opensncf.app.render.TrainStyles
@@ -122,10 +123,10 @@ object WidgetUpdater {
 
             if (route == null) {
                 v.setTextViewText(R.id.tv_route, "OpenSNCF")
-                v.setTextViewText(R.id.tv_times, "Куда едем?")
+                v.setTextViewText(R.id.tv_times, Txt.s(R.string.w_where_to))
                 v.setViewVisibility(R.id.tv_platform, View.GONE)
                 v.setViewVisibility(R.id.ch_until, View.GONE)
-                v.setTextViewText(R.id.tv_status, "Нажмите, чтобы выбрать маршрут")
+                v.setTextViewText(R.id.tv_status, Txt.s(R.string.w_tap_to_setup))
                 v.setTextColor(R.id.tv_status, secondary)
                 nextVisibility(false)
                 if (full) v.setImageViewBitmap(R.id.iv_train, TrainRenderer.bitmap(TrainStyles.GENERIC, TRAIN_PX))
@@ -141,9 +142,9 @@ object WidgetUpdater {
                 v.setViewVisibility(R.id.ch_until, View.GONE)
                 val text = when {
                     prefs.lastError != null -> prefs.lastError!!
-                    cache == null -> "Загрузка…"
-                    pick.cancelledBefore.isNotEmpty() -> "Ближайшие поезда отменены"
-                    else -> "Нет ближайших поездов"
+                    cache == null -> Txt.s(R.string.w_loading)
+                    pick.cancelledBefore.isNotEmpty() -> Txt.s(R.string.w_all_cancelled)
+                    else -> Txt.s(R.string.w_no_trains)
                 }
                 v.setTextViewText(R.id.tv_status, text)
                 v.setTextColor(R.id.tv_status, if (pick.cancelledBefore.isNotEmpty()) RED else secondary)
@@ -157,7 +158,7 @@ object WidgetUpdater {
 
             if (leg.depPlatform.isNotEmpty()) {
                 v.setViewVisibility(R.id.tv_platform, View.VISIBLE)
-                v.setTextViewText(R.id.tv_platform, (if (full) "Платформа " else "Пл. ") + leg.depPlatform)
+                v.setTextViewText(R.id.tv_platform, Txt.s(if (full) R.string.platform_big else R.string.platform_short, leg.depPlatform))
             } else {
                 v.setViewVisibility(R.id.tv_platform, View.GONE)
             }
@@ -165,7 +166,7 @@ object WidgetUpdater {
             // Живой обратный отсчёт до отправления (тикает сам, без обновлений виджета)
             v.setViewVisibility(R.id.ch_until, View.VISIBLE)
             val base = SystemClock.elapsedRealtime() + (main.departure - System.currentTimeMillis())
-            v.setChronometer(R.id.ch_until, base, "через %s", true)
+            v.setChronometer(R.id.ch_until, base, Txt.s(R.string.w_in), true)
             v.setChronometerCountDown(R.id.ch_until, true)
 
             // Статус; отменённые перед этим поездом — отдельной красной строкой
@@ -174,8 +175,8 @@ object WidgetUpdater {
             val status = SpannableStringBuilder()
             if (pick.cancelledBefore.isNotEmpty()) {
                 val times = pick.cancelledBefore.joinToString(", ") { Fmt.time(it.departure) }
-                val word = if (pick.cancelledBefore.size == 1) "Отменён" else "Отменены"
-                status.appendColored("$word $times\n", RED)
+                val res = if (pick.cancelledBefore.size == 1) R.string.w_cancelled_one else R.string.w_cancelled_many
+                status.appendColored(Txt.s(res, times) + "\n", RED)
             }
             status.appendColored(st.text, statusColor(st.kind, secondary))
             v.setTextViewText(R.id.tv_status, status)
@@ -186,7 +187,10 @@ object WidgetUpdater {
             if (later.isNotEmpty()) {
                 v.setTextViewText(
                     R.id.tv_next,
-                    "Далее " + later.joinToString(", ") { Fmt.time(it.departure) + if (it.cancelled) " (отменён)" else "" },
+                    Txt.s(
+                        R.string.w_next,
+                        later.joinToString(", ") { Fmt.time(it.departure) + if (it.cancelled) " " + Txt.s(R.string.w_cancelled_mark) else "" },
+                    ),
                 )
             }
             return v

@@ -37,6 +37,21 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("platforms_mobile", false)
         set(v) = sp.edit().putBoolean("platforms_mobile", v).apply()
 
+    /** Мастер первого запуска пройден. */
+    var onboardingDone: Boolean
+        get() = sp.getBoolean("onboarding_done", false)
+        set(v) = sp.edit().putBoolean("onboarding_done", v).apply()
+
+    /** Шаг мастера (чтобы после смены языка и перезапуска экрана вернуться туда же). */
+    var onboardingStep: Int
+        get() = sp.getInt("onboarding_step", 0)
+        set(v) = sp.edit().putInt("onboarding_step", v).apply()
+
+    /** Предупреждения, которые пользователь скрыл крестиком. */
+    var dismissedIssues: Set<String>
+        get() = sp.getStringSet("dismissed_issues", emptySet()) ?: emptySet()
+        set(v) = sp.edit().putStringSet("dismissed_issues", v).apply()
+
     var lastError: String?
         get() = sp.getString("last_error", null)
         set(v) = sp.edit().putString("last_error", v).apply()
